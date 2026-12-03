@@ -1,6 +1,6 @@
 # CarHub Progress Tracker
 
-Last updated: 2026-11-30
+Last updated: 2026-12-03
 
 Legend: [x] done and verified · [~] partially done / has known issues · [ ] not started
 
@@ -24,7 +24,7 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 - [x] Car images: `CarModelImage` model, migration applied, Pillow installed, MEDIA_URL/MEDIA_ROOT configured, admin inline on CarModel page, `images` field in `CarDetailSerializer` with working absolute URLs (verified with a real uploaded PNG)
 - [ ] Data entry pass: enter a real manufacturer's full spec sheet for one car and verify every field end-to-end (this is the "next" step you described)
 - [ ] Frontend wired to real car detail data
-- [ ] **Gap found 2026-09-15:** no exterior body-paint color option exists for new cars. `Color` is currently only used inside `WheelPackage` (rim/trim color bundled into a wheel package) - `CarModel` has no paint-color field or join table, so `calculate_configuration`/`add_to_cart` can't price a paint choice. Fix would mirror the existing option pattern: a `CarModelColor` join table (`car_model` FK, `color` FK, `price`), then a `colors` field on `CarDetailSerializer` and a `color_id` on `CarConfigurationSerializer`/`AddToCartSerializer`.
+- [x] **Gap found 2026-09-15, FIXED 2026-12:** (done - see "Done 2026-11-30 to 2026-12 sessions") no exterior body-paint color option existed for new cars. `Color` is currently only used inside `WheelPackage` (rim/trim color bundled into a wheel package) - `CarModel` has no paint-color field or join table, so `calculate_configuration`/`add_to_cart` can't price a paint choice. Fix would mirror the existing option pattern: a `CarModelColor` join table (`car_model` FK, `color` FK, `price`), then a `colors` field on `CarDetailSerializer` and a `color_id` on `CarConfigurationSerializer`/`AddToCartSerializer`.
 
 ## 3. Comparison Tool
 - [ ] Backend: no dedicated compare endpoint yet - likely just needs multiple `car_detail` calls from frontend, revisit once data entry is done
@@ -96,15 +96,22 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 ## Ready for next session
 - [ ] Sanity-check `used_car_list`/`used_car_detail` against real DB rows (same verification `CarDetailSerializer` got) - still not done
 - [ ] Sanity-check `accessory_list`/`accessory_detail` against real DB rows (filter by brand/year, confirm no duplicates)
-- [ ] Commit the two fixes from the 2026-11-30 session (below) - the rest of the work is already committed on `marint`
-- [ ] Paint color is half-built (see To Do): `CarModelColor` model exists in models.py but has NO migration yet (`makemigrations` wants to create `0014_carmodelcolor`), `color_id` is already on `CarConfigurationSerializer`/`AddToCartSerializer` but no view uses it, and it's not in admin or `CarDetailSerializer` yet
+- [ ] Stock/inventory + Order/Sale design (§5, §7) - user is planning this; it needs design decisions before any code (see To Do)
+- [ ] Optional cleanup: option lookups in `add_to_cart`/`calculate_configuration` use bare `.get()`, so a wrong/foreign id raises `DoesNotExist` (HTTP 500). Should return a 400/404 with a message (`get_object_or_404` or try/except)
+- [ ] Optional: no "clear cart" endpoint; `find_matching_cart_item` still has debug `print()` calls
+
+## Done 2026-11-30 to 2026-12 sessions
+- [x] Paint color end-to-end: `CarModelColor` model + migration 0014, `colors` list on `CarDetailSerializer` (via `ColorOptionSerializer`: id/name/hex_code/price), `color` FK on `CartItemConfiguration` (migration 0015), `color_id` handled in `calculate_configuration` and `add_to_cart` (priced), `same_color` in `find_matching_cart_item`, `color` shown in `CartConfigurationSerializer`. Verified in Postman: 3 different colors = 3 separate cart lines, correct `unit_price`.
+- [x] One-page car admin: `CarModelAdmin` now has inlines for colors, engines, transmissions, brakes, exhausts, wheel packages, features, specs and images
+- [x] Removed bogus `exterior_color` field from `CarDetailSerializer` (that field exists only on `UsedCar`)
+- [x] All committed and pushed on `marint`
 
 ## Known bugs fixed (2026-11-30 session)
+- [x] `add_to_cart`: color block used wrong key (`color_package_id`, should be `color_id`) and was mis-indented inside the wheel `if`; `find_matching_cart_item` was missing the `color` parameter and `same_color` was computed but left out of the final `if` (different colors merged into one line). All fixed.
 - [x] `add_to_cart` feature pricing: the `unit_price += f.price` loop was nested inside the category-check loop, so every feature's price was added once per selected feature (3 features = prices counted 3x). Fixed by adding `unit_price += feature.price` inside the single loop. Verified in Postman - cart `unit_price` matches car price + feature prices.
 - [x] `car_detail` view prefetched `'car_model_engine_set'`, but `CarModelEngine` sets `related_name='car_model_engine'` so the `_set` name doesn't exist - the endpoint crashed with `AttributeError` for every car. Fixed to `'car_model_engine'`.
 
 ## To Do (open design questions, non-blocking)
-- [ ] New-car exterior paint color option (see §2) - `CarModelColor` model written (no migration yet); still needs migration, admin, `colors` on `CarDetailSerializer`, and `color_id` handling in `calculate_configuration`/`add_to_cart`/`CartItemConfiguration`
 - [ ] Stock/inventory distinction for new cars: in-stock vs. made-to-order vs. import (see §7) - needs design decision on whether this lives on `CarModel`, a new `Order`/`Sale` model, or both
 - [ ] PROGRESS.md §5 design needed: 4 distinct payment flows (in-stock, used, made-to-order, import) - depends on the stock/inventory decision above
 
