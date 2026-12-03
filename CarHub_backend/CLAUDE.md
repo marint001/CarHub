@@ -12,9 +12,13 @@ Project: Django + DRF backend, React frontend (not yet connected). Long-form doc
 
 User context: New to Python/coding, learning as they build. Wants to write model/logic code themselves; I review and explain concepts rather than writing it for them. Only implement directly if explicitly asked (documentation updates like this file are fine to do directly).
 
-Status: Models/admin for CarModel, UsedCar, and Accessory (with compatibility) are all finished (migrations through 0013, applied). UsedCar is fully wired end-to-end: serializer, filter, views, URLs. Accessory is now also fully wired end-to-end (serializer, `AccessoryFilter`, `accessory_list`/`accessory_detail`, URLs) as of 2026-10-21 — user-written, reviewed, not yet tested against real DB rows. Work is committed on the `marint` branch up to the accessory filter/views/urls; only the 2026-11-30 fixes in `cars/views.py` are uncommitted.
+Status: Models/admin for CarModel, UsedCar, and Accessory (with compatibility) are all finished (migrations through 0013, applied). UsedCar is fully wired end-to-end: serializer, filter, views, URLs. Accessory is now also fully wired end-to-end (serializer, `AccessoryFilter`, `accessory_list`/`accessory_detail`, URLs) as of 2026-10-21 — user-written, reviewed, not yet tested against real DB rows. Migrations now through 0015 (applied). Everything is committed and pushed on the `marint` branch as of 2026-12-03.
 
-Done 2026-11-30 (user-written, reviewed by me): fixed `add_to_cart` feature-price bug (nested loop added each price N times; verified in Postman) and `car_detail`'s `'car_model_engine_set'` prefetch typo (real related_name is `car_model_engine`; endpoint was crashing).
+Done 2026-11-30 to 2026-12-03 (user-written, reviewed by me; all verified in Postman):
+- Fixed `add_to_cart` feature-price bug (nested loop added each price N times) and `car_detail`'s `'car_model_engine_set'` prefetch typo (real related_name is `car_model_engine`; endpoint was crashing).
+- Paint color is DONE end-to-end: `CarModelColor` (migration 0014), `colors` on `CarDetailSerializer`, `color` FK on `CartItemConfiguration` (migration 0015), `color_id` in `calculate_configuration`/`add_to_cart`, `same_color` in `find_matching_cart_item`, color shown in the cart. Different colors correctly create separate cart lines.
+- One-page car admin: `CarModelAdmin` has inlines for colors/engines/transmissions/brakes/exhausts/wheel packages/features/specs/images (features ordered by category).
+- Common slips this user makes (worth watching in review): typos in request keys (`colors_id` vs `color_id` — DRF silently ignores unknown keys), forgetting `makemigrations`/`migrate` after model changes, mis-indented blocks, computing a check but not adding it to the final `if`.
 
 Done in the earlier session (user-written, reviewed by me):
 - Fixed `add_to_cart`'s VIP-price bug — it referenced non-existent `customer.is_vip` and crashed for every user. Now checks `request.user.is_staff or request.user.groups.filter(name='VIP').exists()`, falling back to `car.price` when `car.vip_price` is `None`.
@@ -24,10 +28,9 @@ Done in the earlier session (user-written, reviewed by me):
 - Confirmed `used_car_list`/`used_car_detail` are intentionally separate from `car_list`/`car_detail` (used cars and new cars are on different frontend pages) — no merged listing needed.
 
 Ready for next chat:
-1. Paint color (in progress, user started it): `CarModelColor` model exists but has no migration (run makemigrations → 0014), then admin, `colors` on `CarDetailSerializer`, `color_id` in `calculate_configuration`/`add_to_cart`/cart config. `color_id` is already on the two serializers.
-2. Commit the 2026-11-30 fixes (add_to_cart feature pricing — verified in Postman; car_detail prefetch name `car_model_engine`). Everything earlier is already committed.
-3. Sanity-check used_car and accessory list/detail endpoints against real DB rows (same verification CarDetailSerializer got) — still not done.
+1. Stock/inventory + Order/Sale + payment flows (PROGRESS.md §5, §7): the user said they are thinking it through and planning it themselves — let them lead. This is a DESIGN task first, no code until decisions are made. Questions to settle: sell off the lot, factory order, or both? Track individual units (VIN per car) or just a count per CarModel? Does the cart reserve stock or only a completed order?
+2. Sanity-check used_car and accessory list/detail endpoints against real DB rows (same verification CarDetailSerializer got) — still not done.
+3. Optional cleanups: bare `.get()` option lookups in `add_to_cart`/`calculate_configuration` crash with HTTP 500 on a wrong id (should return 400/404); debug `print()`s in `find_matching_cart_item`; no clear-cart endpoint.
 
-Two design gaps found in a prior session (logged in PROGRESS.md §2, §7, and the "To Do" section — non-blocking, don't derail the accessory work above unless the user wants to pivot):
-- No exterior body-paint color option for new cars — Color is only wired into WheelPackage (rim/trim), CarModel has no paint field/join table. Fix mirrors the existing option pattern (CarModelEngine etc.): a CarModelColor join table + colors field on CarDetailSerializer + color_id on the configurator/cart serializers.
+Open design gap (logged in PROGRESS.md §7 and "To Do"):
 - No stock/inventory concept for new cars — UsedCar.status (available/reserved/sold) covers used cars since each row is one physical vehicle, but CarModel has no equivalent; the same config could have units in stock and units on order simultaneously. Probably belongs on the future Order/Sale model (§5), not CarModel itself. This feeds directly into the still-undesigned §5 "4 payment flows" work.
