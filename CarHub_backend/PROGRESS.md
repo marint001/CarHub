@@ -1,6 +1,6 @@
 # CarHub Progress Tracker
 
-Last updated: 2026-10-21
+Last updated: 2026-11-30
 
 Legend: [x] done and verified · [~] partially done / has known issues · [ ] not started
 
@@ -96,11 +96,15 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 ## Ready for next session
 - [ ] Sanity-check `used_car_list`/`used_car_detail` against real DB rows (same verification `CarDetailSerializer` got) - still not done
 - [ ] Sanity-check `accessory_list`/`accessory_detail` against real DB rows (filter by brand/year, confirm no duplicates)
-- [ ] Fix `add_to_cart` feature pricing bug: the `for f in features: unit_price += f.price` loop is nested inside the category-check loop (views.py ~line 413), so each feature's price is added once per selected feature (inflated unit_price). Move it out of the outer loop.
-- [ ] Nothing from the used-car or accessory work (filters.py/views.py/urls.py/serializers.py), or this session's cart fix, is committed to git yet - all still sitting uncommitted on `marint`
+- [ ] Commit the two fixes from the 2026-11-30 session (below) - the rest of the work is already committed on `marint`
+- [ ] Paint color is half-built (see To Do): `CarModelColor` model exists in models.py but has NO migration yet (`makemigrations` wants to create `0014_carmodelcolor`), `color_id` is already on `CarConfigurationSerializer`/`AddToCartSerializer` but no view uses it, and it's not in admin or `CarDetailSerializer` yet
+
+## Known bugs fixed (2026-11-30 session)
+- [x] `add_to_cart` feature pricing: the `unit_price += f.price` loop was nested inside the category-check loop, so every feature's price was added once per selected feature (3 features = prices counted 3x). Fixed by adding `unit_price += feature.price` inside the single loop. Verified in Postman - cart `unit_price` matches car price + feature prices.
+- [x] `car_detail` view prefetched `'car_model_engine_set'`, but `CarModelEngine` sets `related_name='car_model_engine'` so the `_set` name doesn't exist - the endpoint crashed with `AttributeError` for every car. Fixed to `'car_model_engine'`.
 
 ## To Do (open design questions, non-blocking)
-- [ ] New-car exterior paint color option (see §2) - needs `CarModelColor` join table + serializer/configurator wiring
+- [ ] New-car exterior paint color option (see §2) - `CarModelColor` model written (no migration yet); still needs migration, admin, `colors` on `CarDetailSerializer`, and `color_id` handling in `calculate_configuration`/`add_to_cart`/`CartItemConfiguration`
 - [ ] Stock/inventory distinction for new cars: in-stock vs. made-to-order vs. import (see §7) - needs design decision on whether this lives on `CarModel`, a new `Order`/`Sale` model, or both
 - [ ] PROGRESS.md §5 design needed: 4 distinct payment flows (in-stock, used, made-to-order, import) - depends on the stock/inventory decision above
 

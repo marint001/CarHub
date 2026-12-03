@@ -7,7 +7,7 @@ from rest_framework.pagination import PageNumberPagination
 from django_filters.rest_framework import DjangoFilterBackend
 from django.shortcuts import get_object_or_404
 
-from .models import (Accessory, CarModel, CarModelEngine, CarModelFeature, FeatureCategory, CarModelWheelPackage, CarModelTransmission, CarModelBrake, CarModelExhaust,
+from .models import (Accessory, CarModel, CarModelEngine, CarModelFeature, FeatureCategory, CarModelWheelPackage, CarModelTransmission, CarModelBrake, CarModelExhaust, CarModelColor,
                     Cart, CartItem, CartItemConfiguration, CartItemFeature, UsedCar)
 from .serializers import    (AccessorySerializer, CarDetailSerializer, CarListSerializer, CarConfigurationSerializer, AddToCartSerializer, CartItemSerializer, UpdateCartQuantitySerializer,
                             UsedCarSerializer)
@@ -30,6 +30,7 @@ def find_matching_cart_item(
     brake,
     exhaust,
     wheel,
+    color,
     features
 ):
 
@@ -107,6 +108,18 @@ def find_matching_cart_item(
             same_exhaust
         )
 
+        same_color = (
+            config.color_id ==
+            (color.id if color else None)
+        )
+
+        print(
+            "COLOR:",
+            config.color_id,
+            color.id if color else None,
+            same_color
+        )
+
         same_wheel = (
             config.wheel_package_id ==
             (wheel.id if wheel else None)
@@ -148,6 +161,7 @@ def find_matching_cart_item(
             same_brake and
             same_exhaust and
             same_wheel and
+            same_color and
             same_features
         ):
             print(f"Found matching CartItem #{item.id}")
@@ -199,7 +213,7 @@ def car_detail(request, pk):
             'car',
             'car__brand'
         ).prefetch_related(
-            'car_model_engine_set',
+            'car_model_engine',
             'car_model_transmissions__transmission',
             'car_model_brakes__brake',
             'car_model_exhausts__exhaust',
@@ -209,6 +223,7 @@ def car_detail(request, pk):
             'wheel_packages__package__tyre',
             'wheel_packages__package__tyre_size',
             'wheel_packages__package__color',
+            'car_model_colors__color',
         ),
         pk=pk
     )
@@ -279,6 +294,16 @@ def calculate_configuration(request):
             "price": exhaust.price
         })
 
+    # Color
+    if 'color_id' in data:
+        color = CarModelColor.objects.get(id=data['color_id'], car_model=car)
+        total_price += color.price
+        breakdown.append({
+            "type": "color",
+            "name": color.color.name,
+            "price": color.price
+        })
+
     # Wheels
     if 'wheel_package_id' in data:
         wheel = CarModelWheelPackage.objects.get(
@@ -342,6 +367,7 @@ def add_to_cart(request):
     brake = None
     exhaust = None
     wheel = None
+    color = None
 
     # Engine
     if 'engine_id' in data:
@@ -379,9 +405,19 @@ def add_to_cart(request):
     if 'wheel_package_id' in data:
         wheel = CarModelWheelPackage.objects.get(
             id=data['wheel_package_id'],
+            
             car_model=car
         )
         unit_price += wheel.price
+
+    # Colors
+    if 'color_id' in data:
+        color = CarModelColor.objects.get(
+            id=data['color_id'],
+         
+            car_model=car
+        )
+        unit_price += color.price
 
     # Features
     features = []
@@ -412,8 +448,7 @@ def add_to_cart(request):
             )
         categories_seen.add(category_id)
 
-        for f in features:
-            unit_price += f.price
+        unit_price += feature.price
 
     matching_item = find_matching_cart_item(
         cart=cart,
@@ -423,6 +458,7 @@ def add_to_cart(request):
         brake=brake,
         exhaust=exhaust,
         wheel=wheel,
+        color=color,
         features=features
     )
 
@@ -452,6 +488,7 @@ def add_to_cart(request):
         transmission=transmission,
         brake=brake,
         exhaust=exhaust,
+        color=color,
         wheel_package=wheel
     )
 
@@ -478,6 +515,12 @@ def view_cart(request):
             'items__configuration__transmission__transmission',
             'items__configuration__brake__brake',
             'items__configuration__exhaust__exhaust',
+            'items__configuration__wheel_package__package__wheel_design',
+            'items__configuration__wheel_package__package__wheel_size',
+            'items__configuration__wheel_package__package__tyre',
+            'items__configuration__wheel_package__package__tyre_size',
+            'items__configuration__wheel_package__package__color',
+            'items__configuration__color__color',
             'items__car_model__car__brand',
         ).get(customer=customer)
 

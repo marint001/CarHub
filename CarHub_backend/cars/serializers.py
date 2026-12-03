@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import (AccessoryCompatibility, CarModel, CarModelEngine, Engine, CarModelFeature, Feature, FeatureCategory, CarModelWheelPackage, CarModelTransmission, CarModelBrake, Transmission, Brake, CarModelExhaust, Exhaust,
+from .models import (AccessoryCompatibility, CarModel, CarModelColor, CarModelEngine, Engine, CarModelFeature, Feature, FeatureCategory, CarModelWheelPackage, CarModelTransmission, CarModelBrake, Transmission, Brake, CarModelExhaust, Exhaust,
                      CartItemFeature, CartItemConfiguration, CartItem, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Color, AccessoryImage, Accessory)
 
 
@@ -67,6 +67,14 @@ class ColorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Color
         fields = ['name', 'hex_code']
+
+class ColorOptionSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source='color.name')
+    hex_code = serializers.CharField(source='color.hex_code')
+
+    class Meta:
+        model = CarModelColor
+        fields = ['id', 'name', 'hex_code', 'price']
     
 class EngineOptionSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='engine.engine_type')
@@ -177,7 +185,7 @@ class CarDetailSerializer(serializers.ModelSerializer):
     many=True
     )
 
-    exterior_color = ColorSerializer(read_only=True)
+    colors = ColorOptionSerializer(source='car_model_colors', many=True)
 
     features = serializers.SerializerMethodField()
 
@@ -197,7 +205,7 @@ class CarDetailSerializer(serializers.ModelSerializer):
             'fuel_tank',
             'seating_capacity',
             'description',
-            'exterior_color',
+            'colors',
             'images',
             'specs',
             'engines',
@@ -323,6 +331,11 @@ class CartConfigurationSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    color = serializers.CharField(
+        source='color.color.name',
+        read_only=True
+    )
+
     wheel = serializers.SerializerMethodField()
 
     features = CartFeatureSerializer(
@@ -338,6 +351,7 @@ class CartConfigurationSerializer(serializers.ModelSerializer):
             'brake',
             'exhaust',
             'wheel',
+            'color',
             'features',
         ]
 

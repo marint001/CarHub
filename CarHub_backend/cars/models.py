@@ -396,6 +396,8 @@ class CartItemConfiguration(models.Model):
 
     exhaust = models.ForeignKey(CarModelExhaust, null=True, blank=True, on_delete=models.SET_NULL)
 
+    color = models.ForeignKey(CarModelColor, null=True, blank=True, on_delete=models.SET_NULL)
+
     wheel_package = models.ForeignKey( CarModelWheelPackage, null=True, blank=True, on_delete=models.SET_NULL)
 
 class CartItemFeature(models.Model):

@@ -1,15 +1,57 @@
 from django.contrib import admin
 from .models import (Brand, Car, CarModel, Engine, CarModelEngine, FeatureCategory, Feature, Transmission, CarModelTransmission, Brake, CarModelBrake, Exhaust, CarModelExhaust, CarModelWheelPackage,
-                      WheelPackage, WheelDesign, Tyre, WheelSize, TyreSize, Color, CarModelFeature, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Accessory, AccessoryImage, AccessoryCompatibility)
+                      WheelPackage, WheelDesign, Tyre, WheelSize, TyreSize, Color, CarModelFeature, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Accessory, AccessoryImage, AccessoryCompatibility, 
+                      CarModelColor)
 
+
+class CarModelEngineInline(admin.TabularInline):
+    model = CarModelEngine
+    extra = 1
+
+class CarModelTransmissionInline(admin.TabularInline):
+    model = CarModelTransmission
+    extra = 1
+
+class CarModelBrakeInline(admin.TabularInline):
+    model = CarModelBrake
+    extra = 1
+
+class CarModelExhaustInline(admin.TabularInline):
+    model = CarModelExhaust
+    extra = 1
+
+class CarModelWheelPackageInline(admin.TabularInline):
+    model = CarModelWheelPackage
+    extra = 1
+
+class CarModelFeatureInline(admin.TabularInline):
+    model = CarModelFeature
+    extra = 1
+    ordering = ('feature__category__display_order', 'feature__category__name')
+
+class CarModelSpecificationInline(admin.TabularInline):
+    model = CarModelSpecification
+    extra = 1
 
 class CarModelImageInline(admin.TabularInline):
     model = CarModelImage
     extra = 1
 
+class CarModelColorInline(admin.TabularInline):
+    model = CarModelColor
+    extra = 1
+
 
 class CarModelAdmin(admin.ModelAdmin):
-    inlines = [CarModelImageInline]
+    inlines = [CarModelColorInline, 
+               CarModelEngineInline, 
+               CarModelTransmissionInline, 
+               CarModelBrakeInline, 
+               CarModelExhaustInline, 
+               CarModelWheelPackageInline, 
+               CarModelFeatureInline, 
+               CarModelSpecificationInline,
+               CarModelImageInline]
 
     list_display = (
         'id',
@@ -299,7 +341,6 @@ class CarModelExhaustAdmin(admin.ModelAdmin):
         'exhaust__name',
     )
 
-
 class WheelDesignAdmin(admin.ModelAdmin):
     list_display = (
         'id',
@@ -349,6 +390,23 @@ class ColorAdmin(admin.ModelAdmin):
 
     search_fields = (
         'name',
+    )
+
+class CarModelColorAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'car_model',
+        'color',
+        'price',
+    )
+
+    list_filter = (
+        'color',
+    )
+
+    search_fields = (
+        'car_model__car__name',
+        'color__name',
     )
 
 
@@ -443,5 +501,6 @@ admin.site.register(Tyre, TyreAdmin)
 admin.site.register(WheelSize, WheelSizeAdmin)
 admin.site.register(TyreSize, TyreSizeAdmin)
 admin.site.register(Color, ColorAdmin)
+admin.site.register(CarModelColor, CarModelColorAdmin)
 admin.site.register(CarModelFeature, CarModelFeatureAdmin)
 admin.site.register(CarModelSpecification, CarModelSpecificationAdmin)
