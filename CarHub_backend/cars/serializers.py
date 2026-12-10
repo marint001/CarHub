@@ -300,7 +300,7 @@ class AddToCartSerializer(serializers.Serializer):
         required=False
     )
 
-    quantity = serializers.IntegerField(default=1)
+    quantity = serializers.IntegerField(default=1, min_value=1)
 
 class CartFeatureSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='feature.feature.name')

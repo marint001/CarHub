@@ -1,5 +1,5 @@
 from django.urls import path, include
-from .views import (accessory_detail, accessory_list, car_detail, car_list, calculate_configuration, add_to_cart, remove_cart_item, view_cart, update_cart_quantity,
+from .views import (accessory_detail, accessory_list, car_detail, car_list, calculate_configuration, add_to_cart, clear_cart, remove_cart_item, view_cart, update_cart_quantity,
                     used_car_list, used_car_detail)
 
 urlpatterns = [
@@ -10,6 +10,7 @@ urlpatterns = [
     path('cart/', view_cart),
     path('cart/item/<int:item_id>/remove/', remove_cart_item),
     path('cart/item/<int:item_id>/update/', update_cart_quantity),
+    path('cart/clear/', clear_cart),
     path('used-cars/', used_car_list),
     path('used-cars/<int:pk>/', used_car_detail),
     path('accessories/', accessory_list),
