@@ -1,7 +1,8 @@
 from django.contrib import admin
-from .models import (Brand, Car, CarModel, Engine, CarModelEngine, FeatureCategory, Feature, Transmission, CarModelTransmission, Brake, CarModelBrake, Exhaust, CarModelExhaust, CarModelWheelPackage,
+from django import forms
+from .models import (Brand, Car, CarModel, CarUnit, Engine, CarModelEngine, FeatureCategory, Feature, Transmission, CarModelTransmission, Brake, CarModelBrake, Exhaust, CarModelExhaust, CarModelWheelPackage,
                       WheelPackage, WheelDesign, Tyre, WheelSize, TyreSize, Color, CarModelFeature, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Accessory, AccessoryImage, AccessoryCompatibility, 
-                      CarModelColor)
+                      CarModelColor, SiteSettings)
 
 
 class CarModelEngineInline(admin.TabularInline):
@@ -477,6 +478,85 @@ class CarModelSpecificationAdmin(admin.ModelAdmin):
     search_fields = (
         'car_model__car__name',
     )
+    
+class SiteSettingsAdmin(admin.ModelAdmin):
+    list_display = ['__str__', 'deposit_percent']
+
+    def has_add_permission(self, request):
+        return not SiteSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+class CarUnitForm(forms.ModelForm):
+    def clean_features(self):
+        features = self.cleaned_data['features']
+        seen = set()
+
+        for f in features:
+            category = f.feature.category
+            if category.id in seen:
+                raise forms.ValidationError(
+                    f'Only one feature can be selected from {category.name}.'
+                )
+            seen.add(category.id)
+
+        return features
+
+class CarUnitAdmin(admin.ModelAdmin):
+    form = CarUnitForm
+    list_display = (
+        'code',
+        'car_model',
+        'color',
+        'source',
+        'status',
+        'vin',
+    )
+
+    list_filter = (
+        'status',
+        'source',
+    )
+
+    search_fields = (
+        'code',
+        'vin',
+        'car_model__car__name',
+    )
+
+    def get_fields(self, request, obj=None):
+        if obj is None:
+            return ['car_model', 'source', 'status']
+        return super().get_fields(request, obj)
+
+    # Edit page: only show options belonging to this car model
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if obj:
+            for name in ['engine', 'transmission', 'brake', 'exhaust', 'wheel_package', 'color', 'features']:
+                if name in form.base_fields:
+                    field = form.base_fields[name]
+                    field.queryset = field.queryset.filter(car_model=obj.car_model)
+
+        if 'features' in form.base_fields:
+            field = form.base_fields['features']
+            field.queryset = field.queryset.order_by(
+                'feature__category__display_order',
+                'feature__category__name',
+                'feature__name',
+            )
+            field.label_from_instance = lambda f: str(f.feature)
+            field.help_text = 'Pick at most one from each category.'
+            
+        return form
+
+    filter_horizontal = ('features',)
+
+    # Lock the car model after creation
+    def get_readonly_fields(self, request, obj=None):
+        return ['car_model'] if obj else []
+
 
 
 admin.site.register(Brand, BrandAdmin)
@@ -504,3 +584,5 @@ admin.site.register(Color, ColorAdmin)
 admin.site.register(CarModelColor, CarModelColorAdmin)
 admin.site.register(CarModelFeature, CarModelFeatureAdmin)
 admin.site.register(CarModelSpecification, CarModelSpecificationAdmin)
+admin.site.register(SiteSettings, SiteSettingsAdmin)
+admin.site.register(CarUnit, CarUnitAdmin)
