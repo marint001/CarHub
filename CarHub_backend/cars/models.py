@@ -556,3 +556,50 @@ class CarUnit(models.Model):
 
     def __str__(self):
         return f"{self.code} - {self.car_model}"
+
+class Order(models.Model):
+
+    class Status(models.TextChoices):
+        PENDING_DEPOSIT = 'pending_deposit', 'Pending Deposit'
+        RESERVED = 'reserved', 'Reserved'
+        READY_FOR_PICKUP = 'ready_for_pickup', 'Ready for Pickup'
+        COMPLETED = 'completed', 'Completed'
+        CANCELLED_BY_CUSTOMER = 'cancelled_by_customer', 'Cancelled by Customer'
+        CANCELLED_BY_SHOP = 'cancelled_by_shop', 'Cancelled by Shop'
+
+    customer = models.ForeignKey('accounts.CustomerProfile', on_delete=models.PROTECT, related_name='orders')
+    status = models.CharField(max_length=50, choices=Status.choices, default=Status.PENDING_DEPOSIT)
+    total_price = models.DecimalField(max_digits=12, decimal_places=2)
+    deposit_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10.00, validators=[MinValueValidator(0), MaxValueValidator(100)])
+    deposit_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Order #{self.id} - {self.customer.user.username}"
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
+    car_model = models.ForeignKey(CarModel, on_delete=models.PROTECT, related_name='order_items')
+    engine = models.ForeignKey(CarModelEngine, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    transmission = models.ForeignKey(CarModelTransmission, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    brake = models.ForeignKey(CarModelBrake, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    exhaust = models.ForeignKey(CarModelExhaust, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    wheel_package = models.ForeignKey(CarModelWheelPackage, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    color = models.ForeignKey(CarModelColor, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    features = models.ManyToManyField(CarModelFeature, related_name='order_items', blank=True)
+    unit = models.ForeignKey(CarUnit, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    price = models.DecimalField(max_digits=12, decimal_places=2)
+
+    def __str__(self):
+        return f"Order #{self.order.id} - {self.car_model}"
+
+class Payment(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='payments')
+    kind = models.CharField(max_length=50, choices=[('deposit', 'Deposit'), ('final', 'Final'), ('refund', 'Refund')])
+    method = models.CharField(max_length=50, choices=[('cash', 'Cash'), ('qr_code', 'Qr Code'), ('card', 'Card')])
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Payment #{self.id} - Order #{self.order.id} - {self.amount}"

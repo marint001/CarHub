@@ -1,8 +1,8 @@
 from django.contrib import admin
 from django import forms
-from .models import (Brand, Car, CarModel, CarUnit, Engine, CarModelEngine, FeatureCategory, Feature, Transmission, CarModelTransmission, Brake, CarModelBrake, Exhaust, CarModelExhaust, CarModelWheelPackage,
+from .models import (Brand, Car, CarModel, CarUnit, Engine, CarModelEngine, FeatureCategory, Feature, Payment, Transmission, CarModelTransmission, Brake, CarModelBrake, Exhaust, CarModelExhaust, CarModelWheelPackage,
                       WheelPackage, WheelDesign, Tyre, WheelSize, TyreSize, Color, CarModelFeature, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Accessory, AccessoryImage, AccessoryCompatibility, 
-                      CarModelColor, SiteSettings)
+                      CarModelColor, SiteSettings, Order, OrderItem)
 
 
 class CarModelEngineInline(admin.TabularInline):
@@ -557,7 +557,32 @@ class CarUnitAdmin(admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         return ['car_model'] if obj else []
 
+class OrderItemInline(admin.StackedInline):
+    model = OrderItem
+    extra = 0
+    filter_horizontal = ('features',)
 
+
+class PaymentInline(admin.TabularInline):
+    model = Payment
+    extra = 0
+
+
+class OrderAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'customer',
+        'status',
+        'total_price',
+        'deposit_amount',
+        'created_at',
+    )
+    list_filter = ('status',)
+    search_fields = (
+        'customer__user__username',
+        'customer__user__email',
+    )
+    inlines = [OrderItemInline, PaymentInline]
 
 admin.site.register(Brand, BrandAdmin)
 admin.site.register(Car, CarAdmin)
@@ -586,3 +611,4 @@ admin.site.register(CarModelFeature, CarModelFeatureAdmin)
 admin.site.register(CarModelSpecification, CarModelSpecificationAdmin)
 admin.site.register(SiteSettings, SiteSettingsAdmin)
 admin.site.register(CarUnit, CarUnitAdmin)
+admin.site.register(Order, OrderAdmin)
