@@ -562,6 +562,13 @@ class OrderItemInline(admin.StackedInline):
     extra = 0
     filter_horizontal = ('features',)
 
+    readonly_fields = ('car_model', 'engine', 'transmission', 'brake', 'exhaust',
+                       'wheel_package', 'color', 'features', 'price')
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
 
 class PaymentInline(admin.TabularInline):
     model = Payment
@@ -583,6 +590,11 @@ class OrderAdmin(admin.ModelAdmin):
         'customer__user__email',
     )
     inlines = [OrderItemInline, PaymentInline]
+
+    readonly_fields = ('customer', 'total_price', 'deposit_percent', 'deposit_amount')
+
+    def has_add_permission(self, request):
+        return False
 
 admin.site.register(Brand, BrandAdmin)
 admin.site.register(Car, CarAdmin)

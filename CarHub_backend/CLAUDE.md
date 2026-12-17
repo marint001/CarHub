@@ -6,13 +6,13 @@ RESPONSE DEFAULTS (apply to every reply unless I override):
 - At 15+ messages, offer once to summarize key context for a fresh chat.
 - If I request a correction, note once that editing my last message saves tokens.
 
-CarHub — session summary (updated 2026-12-14)
+CarHub — session summary (updated 2026-12-17)
 
-Project: Django + DRF backend, React frontend (own repo folder `CarHub_Frontend`, integration planned to start around 2026-12-20). Long-form docs: SYSTEM_DOCUMENTATION.md and PROGRESS.md at repo root — read both before continuing. PROGRESS.md does not yet cover the stock/order work below; where they disagree, this file is newer.
+Project: Django + DRF backend, React frontend (own repo folder `CarHub_Frontend`, integration planned to start around 2026-12-20). Long-form docs: SYSTEM_DOCUMENTATION.md and PROGRESS.md at repo root — read both before continuing. SYSTEM_DOCUMENTATION.md does not yet cover the stock/order work below; where they disagree, this file is newer.
 
 User context: New to Python/coding, learning as they build. Wants to write model/logic code themselves; I review and explain concepts rather than writing it for them. Only implement directly if explicitly asked (documentation updates like this file are fine to do directly). When guiding, name the file and line, and show a small before/after for anything new to them.
 
-Environment: the virtualenv is `.venv` at the repo root (plain `python` resolves to it). `CarHub_backend/venv` is stale and lacks `django_extensions`. Branch `marint`; committed and pushed as of 2026-12-14 ("order"). `__pycache__` files are tracked by git, so they show up as noise in `git status`.
+Environment: the virtualenv is `.venv` at the repo root (plain `python` resolves to it). `CarHub_backend/venv` is stale and lacks `django_extensions`. Branch `marint`. `__pycache__` files are tracked by git, so they show up as noise in `git status`.
 
 Done so far (user-written, reviewed):
 - CarModel, UsedCar, Accessory: models, admin, serializers, filters, views, URLs. Cart: add/view/update/remove/clear, VIP pricing, paint color, one feature per category.
@@ -27,22 +27,32 @@ Business rules (decided by the user):
 - On deposit payment: assign an in-stock unit whose configuration matches; otherwise create an `on_order` unit right away with a blank VIN, so staff see that someone ordered it.
 - Staff should later get suggestions of in-stock units similar to an ordered configuration.
 
-Next, in order:
-1. Place order endpoint (cart → `Order` + `OrderItem`s).
-2. Pay deposit (fake provider): assign or create units; lock rows with `select_for_update` inside `transaction.atomic()`.
-3. Final payment in store → order completed, unit sold.
-4. Cancel by customer / by shop (refund).
-5. Similar-unit suggestions for staff.
-6. Customer order list/detail endpoints.
+- Place order (finished 2026-12-16, tested in Postman): `POST /api/cars/orders/place/`. Prices come from `cars/pricing.py`, shared by `add_to_cart`, `view_cart` and `place_order`. `add_to_cart` fills any unchosen main option with the cheapest one. `view_cart` recalculates and saves current prices. Price is frozen when the order is placed. Place order refuses an empty cart and a cart item whose option was removed by admin. One `OrderItem` per car.
 
-Design notes for place order:
-- One `OrderItem` per car, so a cart quantity of 3 makes 3 items. Copy the six options and the features from `CartItemConfiguration` / `CartItemFeature`.
-- Server calculates everything: total, `deposit_percent` copied from `SiteSettings` (the row may not exist yet), `deposit_amount` rounded to 2 decimals. The customer never sends a price or status.
-- All writes in one transaction, then empty the cart. No units are touched at this step.
-- Undecided, ask the user: use the cart's saved `unit_price` or recalculate from current prices; must every option (engine, color, etc.) be chosen before ordering.
+Next, in order:
+1. Auto-select a feature when the car model has only one feature in that category (cart and `CarUnit` admin). It can still be added or removed manually. Only when that feature is free (price 0); a paid one is never auto-selected (decided 2026-12-17).
+2. Order admin lock: code written and reviewed 2026-12-17, not yet confirmed tested in admin (`status`, item `unit` and adding payments stay editable; the rest is read-only).
+3. Pay deposit (fake provider, always succeeds): assign or create units; lock rows with `select_for_update` inside `transaction.atomic()`.
+4. Unpaid orders expire one week after being placed; an expired order cannot be paid.
+5. Final payment in store -> order completed, unit sold.
+6. Cancel by customer / by shop (refund).
+7. Similar-unit suggestions for staff.
+8. Customer order list/detail endpoints.
+
+Decisions for pay deposit (made by the user 2026-12-17):
+- If two orders want the same in-stock car, whoever pays the deposit first gets it; the other gets an `on_order` unit.
+- A unit matches only if everything is identical: car model, all six options and all features.
+- One deposit covers the whole order (e.g. 3 cars, 1 in stock: 1 reserved, 2 on order).
 - Accessories cannot be added to the cart or an order yet (undecided).
 
+Questions to ask the user when the work reaches them:
+- Auto-select: does it also apply to categories with `is_configurable=False` (standard equipment)?
+- Pay deposit: which methods are allowed for the deposit (QR and card only, or cash in store too)?
+- Expiry: should an expired order get its own `expired` status, or reuse a cancelled status?
+
 Still open:
+- Two simultaneous place-order requests from one customer are not guarded against (could create duplicate orders).
+- A feature deleted by admin silently disappears from carts (`CartItemFeature` cascades); only removed main options are caught.
 - Used-car and accessory endpoints not yet tested against real DB rows.
 - `AccessoryFilter`: `brand` + `year` together can match across two different compatibility rows.
 - `AccessorySerializer` omits `code`, `requires_installation`, `installation_fee`.

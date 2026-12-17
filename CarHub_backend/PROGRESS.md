@@ -1,6 +1,6 @@
 # CarHub Progress Tracker
 
-Last updated: 2026-12-03
+Last updated: 2026-12-17
 
 Legend: [x] done and verified · [~] partially done / has known issues · [ ] not started
 
@@ -37,14 +37,20 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 - [x] `remove_cart_item`
 - [x] `update_cart_quantity` - fixed bug (was writing to non-existent `total_price` field), now wired to URL correctly
 - [x] `CartConfigurationSerializer.get_wheel` - fixed bug (wrong field names `shape`/`size`), verified against real data
-- [ ] Cart is only in-memory/pre-purchase - not yet linked to any Order/Sale concept
+- [x] Cart converts to an `Order` through the place order endpoint (see section 5)
+- [x] Unchosen engine/transmission/brake/exhaust/wheels/color default to the cheapest at add to cart
+- [x] `view_cart` recalculates current prices (shared logic in `cars/pricing.py`)
 
-## 5. Purchase / Checkout / Booking (NOT STARTED)
-- [ ] No Order/Sale/Booking model exists yet
-- [ ] No Payment model exists yet
-- [ ] No booking-fee / deposit field anywhere
-- [ ] Design needed: 4 distinct payment flows (in-stock, used, made-to-order, import) - likely needs a status/state-machine field per order type
-- [ ] This is the next big backend design task after data entry pass
+## 5. Purchase / Checkout / Booking
+- [x] Models and admin: `Order`, `OrderItem`, `Payment`, `SiteSettings` (deposit percent)
+- [x] Place order endpoint `POST /api/cars/orders/place/` (tested in Postman 2026-12-16/17)
+- [~] Lock order admin fields that should not change after ordering (code written, needs a test in admin)
+- [ ] Pay deposit (fake provider), assigning or creating a `CarUnit`
+- [ ] Unpaid orders expire after one week
+- [ ] Final payment in store
+- [ ] Cancel by customer / by shop (refund)
+- [ ] Customer order list/detail endpoints
+- [ ] Used-car and import flows
 
 ## 6. Used Cars
 - [x] Model `UsedCar` rebuilt - now shares structure with `CarModel` where it makes sense: `car` FK (not free-text brand/model), `year`, `code` (auto-generated, prefix `002`), `price`/`vip_price`/`cost`, `description`, timestamps
@@ -67,10 +73,11 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 - [x] `accessory_list` / `accessory_detail` views + URLs (`accessories/`, `accessories/<int:pk>/`) - public, own `ACCESSORY_SORT_FIELDS` (price/name) since Accessory has no year/brand/model columns, default order by name
 - [ ] Not yet tested against real DB rows (same verification `CarDetailSerializer` got)
 
-## 7. Stock / Inventory (NOT STARTED)
-- [ ] No stock/quantity-on-hand model or field exists for new or used cars
-- [ ] Needed to distinguish "in stock now" vs "made to order" vs "import"
-- [ ] **Gap found 2026-09-15:** every `CarModel` row today just represents "this configuration exists and can be priced" - there's no notion of physical units on the lot vs. a factory order. `UsedCar.status` (available/reserved/sold) already tracks this per-unit for used cars since each `UsedCar` row *is* one physical vehicle, but new cars have no equivalent - the same `CarModel` config could have some units in stock and others special-ordered at once. This likely belongs on the future `Order`/`Sale` model (§5), not on `CarModel` itself.
+## 7. Stock / Inventory
+- [x] `CarUnit` model and admin: one row per physical car (available / reserved / sold / on_order)
+- [ ] Auto-select a feature when it is the only one in its category for that car model and it is free
+- [ ] Assign units to orders on deposit payment (exact configuration match)
+- [ ] Suggest similar in-stock units to staff
 
 ## 8. Auth / Accounts
 - [x] Backend: CustomerProfile model, register_customer, customer_profile, JWT token endpoints (SimpleJWT)

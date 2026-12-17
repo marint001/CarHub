@@ -1,6 +1,6 @@
 from django.db import models, IntegrityError, transaction
 from django.core.validators import MaxValueValidator, RegexValidator, MinValueValidator
-from jsonschema import ValidationError
+from django.core.exceptions import ValidationError
 from .code_generator import assign_code
 
 # Create your models here.
