@@ -45,8 +45,8 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 - [x] Models and admin: `Order`, `OrderItem`, `Payment`, `SiteSettings` (deposit percent)
 - [x] Place order endpoint `POST /api/cars/orders/place/` (tested in Postman 2026-12-16/17)
 - [~] Lock order admin fields that should not change after ordering (code written, needs a test in admin)
-- [ ] Pay deposit (fake provider), assigning or creating a `CarUnit`
-- [ ] Unpaid orders expire after one week
+- [ ] Pay deposit (fake provider; QR or card online, staff can record cash in store), assigning or creating a `CarUnit`
+- [ ] Unpaid orders expire after one week (new `expired` status)
 - [ ] Final payment in store
 - [ ] Cancel by customer / by shop (refund)
 - [ ] Customer order list/detail endpoints
@@ -75,7 +75,7 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 
 ## 7. Stock / Inventory
 - [x] `CarUnit` model and admin: one row per physical car (available / reserved / sold / on_order)
-- [ ] Auto-select a feature when it is the only one in its category for that car model and it is free
+- [ ] Auto-select free features: all of them in a non-configurable category (customer cannot remove), or the only one in a configurable category (customer can remove)
 - [ ] Assign units to orders on deposit payment (exact configuration match)
 - [ ] Suggest similar in-stock units to staff
 
