@@ -1,6 +1,6 @@
 # CarHub System Documentation
 
-Last verified against the repository: 2026-08-11
+Last updated: 2026-12-17 (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
 
 ## 1. Purpose of this document
 
@@ -31,7 +31,7 @@ The intended product has four important sales flows:
 3. New vehicle made to order.
 4. Vehicle imported by request.
 
-Only catalog, configuration, account, and new-car cart foundations are currently implemented. Orders, payments, accessory sales, and the four complete checkout flows are not yet implemented.
+Catalog, configuration, accounts, the new-car cart, placing an order, and the stock/order/payment models are implemented. Paying a deposit, final payment, cancellation, accessory sales, and the used-car and import checkout flows are not yet implemented.
 
 ## 3. Repository structure
 
@@ -112,12 +112,7 @@ The accounts application extends Django's built-in `User` with a one-to-one `Cus
 
 Registration creates both `User` and `CustomerProfile`. JWT tokens use the standard Simple JWT views.
 
-VIP membership currently has two competing concepts:
-
-- `IsVIPUser` and catalog serializers check membership in Django's `VIP` group.
-- `add_to_cart` tries to access `CustomerProfile.is_vip`, but that field does not exist.
-
-**Known issue:** one authoritative VIP rule must be selected and reused everywhere before checkout work continues. The Django `VIP` group is the currently functioning implementation.
+VIP means staff or a member of Django's `VIP` group. Cart and order pricing use `is_vip()` in `cars/pricing.py`; there is no `is_vip` field on `CustomerProfile`.
 
 ### 6.2 `cars`
 
@@ -268,6 +263,28 @@ Until completed orders exist, the application cannot truthfully calculate “bes
 
 `Accessory` has `price` and optional `vip_price`, plus optional `requires_installation`/`installation_fee`. VIP price visibility must follow the same rule as new cars (§10): only staff or `VIP`-group members ever see `vip_price`, via gated `SerializerMethodField`s like `CarListSerializer`, not a plain passthrough field.
 
+### 7.8 Stock, orders and payments
+
+```text
+CustomerProfile 1 ---- * Order 1 ---- * OrderItem * ---- 0..1 CarUnit
+                           |
+                           1 ---- * Payment
+```
+
+- `SiteSettings` is a single row holding `deposit_percent`, one percentage for every car.
+- `CarUnit` is one physical new car (code prefix `004`, VIN optional) with its options, features, `source` (lot/factory) and `status` (available/reserved/sold/on_order).
+- `Order` stores `total_price`, `deposit_percent` and `deposit_amount` as they were when the order was placed, plus a `status`.
+- `OrderItem` is one car (a cart quantity of 3 becomes 3 rows), with a copy of the chosen options, the frozen price, and the `unit` assigned to it, if any.
+- `Payment` records a deposit, final payment or refund, by cash, QR or card.
+
+Rules:
+
+- The cart does not reserve stock. Only paying the deposit does.
+- The rest of the price is paid in store when the customer receives the car.
+- The deposit is refunded if the shop cannot supply the car, and kept if the customer cancels.
+- **Planned:** one deposit per order (QR or card online, or cash recorded by staff). Each car gets an available unit whose car model, options and features all match exactly; otherwise a new `on_order` unit is created. Whoever pays first gets the in-stock car.
+- **Planned:** an order unpaid for one week becomes `expired` and can no longer be paid.
+
 ## 8. API surface
 
 All paths below are relative to the backend host.
@@ -295,6 +312,10 @@ All paths below are relative to the backend host.
 | GET | `/api/cars/cart/` | JWT | Return current customer's cart |
 | DELETE | `/api/cars/cart/item/<id>/remove/` | JWT | Remove one cart item |
 | PATCH | `/api/cars/cart/item/<id>/update/` | JWT | Set cart-item quantity |
+| DELETE | `/api/cars/cart/clear/` | JWT | Remove all items from the cart |
+| POST | `/api/cars/orders/place/` | JWT | Turn the cart into an order awaiting its deposit |
+| GET | `/api/cars/accessories/` | Public | Paginated accessory list |
+| GET | `/api/cars/accessories/<id>/` | Public | Accessory detail |
 | GET | `/api/cars/used-cars/` | Public | Paginated used-car list (`status='available'` only) |
 | GET | `/api/cars/used-cars/<id>/` | Public | Used-car detail (`status='available'` only) |
 
@@ -324,8 +345,6 @@ The route `/api/cars/cars/<id>/` contains a repeated `cars` segment because the 
 
 The detail response combines base model data, images, dimensional specifications, configuration join rows, feature groups, and prices.
 
-**Known issue:** `car_detail` currently prefetches `car_model_engine_set`, but the model's related name is `car_model_engine`. This should be corrected and tested.
-
 ### 9.3 Configuration calculation
 
 The client submits a car-model ID and optional join-row IDs. The backend verifies that option rows belong to the selected car, adds their price adjustments, and returns a total and breakdown.
@@ -336,14 +355,19 @@ Object lookup errors for several option IDs are not consistently converted into 
 
 The endpoint validates input, obtains the customer's cart, calculates a unit price, validates one feature per category, searches for an identical configuration, and either increments quantity or creates cart/configuration rows.
 
-**Fixed:** the VIP unit-price check now matches the serializers' `is_staff`/`VIP`-group condition, and falls back to `car.price` when `car.vip_price` is `None` (previously referenced the nonexistent `customer.is_vip` field and could crash on a null VIP price).
+Any unchosen engine, transmission, brake, exhaust, wheel package or color defaults to the cheapest one for that car model. Prices come from `cars/pricing.py`, shared with `view_cart` (which recalculates current prices) and place order.
 
-**Known issues (still open):**
+**Planned:** auto-select free features. All free features in a non-configurable category (standard equipment, not removable by the customer), and the only feature of a configurable category if it is free (removable).
 
-- selected feature prices are added inside a nested loop and may be counted multiple times;
-- several direct `.get()` calls can raise unhandled exceptions;
-- debugging `print()` calls remain in matching logic;
-- there are no automated cart tests.
+**Known issue:** there are no automated cart tests.
+
+### 9.5 Place order
+
+1. Refuse an empty cart, and a cart item missing an option that the car model offers (for example, one removed by admin).
+2. Calculate the total from current prices and the deposit from `SiteSettings.deposit_percent`.
+3. In one transaction: create the `Order`, create one `OrderItem` per car, and empty the cart.
+
+The order starts as `pending_deposit`. No stock is reserved and no `CarUnit` is assigned at this point.
 
 ## 10. Authentication and price visibility
 

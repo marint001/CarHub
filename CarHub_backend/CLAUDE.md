@@ -6,31 +6,59 @@ RESPONSE DEFAULTS (apply to every reply unless I override):
 - At 15+ messages, offer once to summarize key context for a fresh chat.
 - If I request a correction, note once that editing my last message saves tokens.
 
-CarHub — session summary
+CarHub — session summary (updated 2026-12-17)
 
-Project: Django + DRF backend, React frontend (not yet connected). Long-form docs: SYSTEM_DOCUMENTATION.md and PROGRESS.md at repo root — read both before continuing. PROGRESS.md §6/§6a/§4 and "Known bugs fixed (2026-10-06 session)" are up to date.
+Project: Django + DRF backend, React frontend (own repo folder `CarHub_Frontend`, integration planned to start around 2026-12-20). Long-form docs: SYSTEM_DOCUMENTATION.md and PROGRESS.md at repo root — read both before continuing. Where they disagree, this file is newer.
 
-User context: New to Python/coding, learning as they build. Wants to write model/logic code themselves; I review and explain concepts rather than writing it for them. Only implement directly if explicitly asked (documentation updates like this file are fine to do directly).
+User context: New to Python/coding, learning as they build. Wants to write model/logic code themselves; I review and explain concepts rather than writing it for them. Only implement directly if explicitly asked (documentation updates like this file are fine to do directly). When guiding, name the file and line, and show a small before/after for anything new to them.
 
-Status: Models/admin for CarModel, UsedCar, and Accessory (with compatibility) are all finished (migrations through 0013, applied). UsedCar is fully wired end-to-end: serializer, filter, views, URLs. Accessory is now also fully wired end-to-end (serializer, `AccessoryFilter`, `accessory_list`/`accessory_detail`, URLs) as of 2026-10-21 — user-written, reviewed, not yet tested against real DB rows. Migrations now through 0015 (applied). Everything is committed and pushed on the `marint` branch as of 2026-12-03.
+Environment: the virtualenv is `.venv` at the repo root (plain `python` resolves to it). `CarHub_backend/venv` is stale and lacks `django_extensions`. Branch `marint`. `__pycache__` files are tracked by git, so they show up as noise in `git status`.
 
-Done 2026-11-30 to 2026-12-03 (user-written, reviewed by me; all verified in Postman):
-- Fixed `add_to_cart` feature-price bug (nested loop added each price N times) and `car_detail`'s `'car_model_engine_set'` prefetch typo (real related_name is `car_model_engine`; endpoint was crashing).
-- Paint color is DONE end-to-end: `CarModelColor` (migration 0014), `colors` on `CarDetailSerializer`, `color` FK on `CartItemConfiguration` (migration 0015), `color_id` in `calculate_configuration`/`add_to_cart`, `same_color` in `find_matching_cart_item`, color shown in the cart. Different colors correctly create separate cart lines.
-- One-page car admin: `CarModelAdmin` has inlines for colors/engines/transmissions/brakes/exhausts/wheel packages/features/specs/images (features ordered by category).
-- Common slips this user makes (worth watching in review): typos in request keys (`colors_id` vs `color_id` — DRF silently ignores unknown keys), forgetting `makemigrations`/`migrate` after model changes, mis-indented blocks, computing a check but not adding it to the final `if`.
+Done so far (user-written, reviewed):
+- CarModel, UsedCar, Accessory: models, admin, serializers, filters, views, URLs. Cart: add/view/update/remove/clear, VIP pricing, paint color, one feature per category.
+- 2026-12-06 to 2026-12-10 cleanups: `get_object_or_404` for option lookups, invalid `feature_ids` return 400, debug prints removed, N+1 fixed in `find_matching_cart_item`, `cart/clear/` added, `quantity` has `min_value=1`.
+- Stock/order models and admin (migrations through 0019, applied): `SiteSettings` (single row, `deposit_percent`), `CarUnit` (one physical car, code prefix `004`, `vin` optional), `Order`, `OrderItem`, `Payment`. `CarUnit` admin shows only the car model's own options and enforces one feature per category. `Order` admin has item and payment inlines.
 
-Done in the earlier session (user-written, reviewed by me):
-- Fixed `add_to_cart`'s VIP-price bug — it referenced non-existent `customer.is_vip` and crashed for every user. Now checks `request.user.is_staff or request.user.groups.filter(name='VIP').exists()`, falling back to `car.price` when `car.vip_price` is `None`.
-- Fixed `UsedCarSerializer` to actually gate `vip_price` (was a plain unguarded field — any user could read a used car's VIP price). Now matches `CarListSerializer`'s gated `SerializerMethodField` pattern.
-- Wrote and fixed `AccessorySerializer`/`AccessoryCompatibilitySerializer`/`AccessoryImageSerializer`: had a wrong `Meta.model` (`CarModel` instead of `AccessoryCompatibility`), a `year` field sourced from a nonexistent `car.year`, and a `compatibility`/`compatibilities` related_name mismatch. All fixed; VIP-gated the same way.
-- Cleaned up redundant `price`/`display_price`/`vip_price` field triples across `CarDetailSerializer`/`UsedCarSerializer`/`AccessorySerializer` — dropped `display_price`, kept `price` + gated `vip_price` + `is_vip_visible`.
-- Confirmed `used_car_list`/`used_car_detail` are intentionally separate from `car_list`/`car_detail` (used cars and new cars are on different frontend pages) — no merged listing needed.
+Business rules (decided by the user):
+- Cars are sold both from the lot and by factory order. Each physical car is tracked as a `CarUnit`.
+- The cart does not reserve stock. Only paying the deposit does.
+- The online payment is a deposit: one percentage for every car, editable in admin. The rest is paid in store when the customer receives the car. Payment methods: cash, QR (KHQR-style), card. The provider is faked for now.
+- Deposit is refunded if the shop cannot supply the car, and kept if the customer cancels.
+- On deposit payment: assign an in-stock unit whose configuration matches; otherwise create an `on_order` unit right away with a blank VIN, so staff see that someone ordered it.
+- Staff should later get suggestions of in-stock units similar to an ordered configuration.
 
-Ready for next chat:
-1. Stock/inventory + Order/Sale + payment flows (PROGRESS.md §5, §7): the user said they are thinking it through and planning it themselves — let them lead. This is a DESIGN task first, no code until decisions are made. Questions to settle: sell off the lot, factory order, or both? Track individual units (VIN per car) or just a count per CarModel? Does the cart reserve stock or only a completed order?
-2. Sanity-check used_car and accessory list/detail endpoints against real DB rows (same verification CarDetailSerializer got) — still not done.
-3. Optional cleanups: bare `.get()` option lookups in `add_to_cart`/`calculate_configuration` crash with HTTP 500 on a wrong id (should return 400/404); debug `print()`s in `find_matching_cart_item`; no clear-cart endpoint.
+- Place order (finished 2026-12-16, tested in Postman): `POST /api/cars/orders/place/`. Prices come from `cars/pricing.py`, shared by `add_to_cart`, `view_cart` and `place_order`. `add_to_cart` fills any unchosen main option with the cheapest one. `view_cart` recalculates and saves current prices. Price is frozen when the order is placed. Place order refuses an empty cart and a cart item whose option was removed by admin. One `OrderItem` per car.
 
-Open design gap (logged in PROGRESS.md §7 and "To Do"):
-- No stock/inventory concept for new cars — UsedCar.status (available/reserved/sold) covers used cars since each row is one physical vehicle, but CarModel has no equivalent; the same config could have units in stock and units on order simultaneously. Probably belongs on the future Order/Sale model (§5), not CarModel itself. This feeds directly into the still-undesigned §5 "4 payment flows" work.
+Next, in order:
+1. Auto-select features (cart and `CarUnit` admin), rules below.
+2. Pay deposit (fake provider, always succeeds): assign or create units; lock rows with `select_for_update` inside `transaction.atomic()`.
+3. Unpaid orders expire one week after being placed; new status `expired`; an expired order cannot be paid.
+4. Final payment in store -> order completed, unit sold.
+5. Cancel by customer / by shop (refund).
+6. Similar-unit suggestions for staff.
+7. Customer order list/detail endpoints.
+
+Order admin lock: code written and reviewed 2026-12-17, not yet confirmed tested in admin (`status`, item `unit` and adding payments stay editable; the rest is read-only).
+
+Decisions for auto-select (made by the user 2026-12-17). Only free (price 0) features are ever auto-selected:
+- Category with `is_configurable=False` (standard equipment, comes with the car): auto-select all its free features for that car model, even if there are several. The customer cannot remove them. The one-feature-per-category rule applies only to configurable categories.
+- Category with `is_configurable=True`: auto-select only if the car model has exactly one feature in it and that feature is free. The customer can remove or add it manually.
+- Staff in the `CarUnit` admin get the same pre-selection but can untick any feature, including standard ones, so the record matches the real car.
+
+Decisions for pay deposit (made by the user 2026-12-17):
+- If two orders want the same in-stock car, whoever pays the deposit first gets it; the other gets an `on_order` unit.
+- A unit matches only if everything is identical: car model, all six options and all features.
+- One deposit covers the whole order (e.g. 3 cars, 1 in stock: 1 reserved, 2 on order).
+- The deposit can be paid online by QR or card; staff can also record a cash deposit in store.
+- Accessories cannot be added to the cart or an order yet (undecided).
+
+Still open:
+- Two simultaneous place-order requests from one customer are not guarded against (could create duplicate orders).
+- A feature deleted by admin silently disappears from carts (`CartItemFeature` cascades); only removed main options are caught.
+- Used-car and accessory endpoints not yet tested against real DB rows.
+- `AccessoryFilter`: `brand` + `year` together can match across two different compatibility rows.
+- `AccessorySerializer` omits `code`, `requires_installation`, `installation_fee`.
+- `calculate_configuration` still ignores invalid `feature_ids` and does not enforce one feature per category.
+- Admin-form rules (`CarUnit` option filtering, feature limit) do not protect API writes; views must validate themselves.
+
+Common slips to watch in review: typos in request keys (DRF silently ignores unknown keys), forgetting `makemigrations`/`migrate`, mis-indented blocks, computing a check but not adding it to the final `if`, editor auto-import/autocomplete inserting the wrong module or nonexistent field names, using an optional value without checking it exists.

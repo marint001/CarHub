@@ -1,3 +1,6 @@
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.db import transaction
 from django.db.models import Sum
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -8,10 +11,11 @@ from django_filters.rest_framework import DjangoFilterBackend
 from django.shortcuts import get_object_or_404
 
 from .models import (Accessory, CarModel, CarModelEngine, CarModelFeature, FeatureCategory, CarModelWheelPackage, CarModelTransmission, CarModelBrake, CarModelExhaust, CarModelColor,
-                    Cart, CartItem, CartItemConfiguration, CartItemFeature, UsedCar)
+                    Cart, CartItem, CartItemConfiguration, CartItemFeature, Order, OrderItem, SiteSettings, UsedCar)
 from .serializers import    (AccessorySerializer, CarDetailSerializer, CarListSerializer, CarConfigurationSerializer, AddToCartSerializer, CartItemSerializer, UpdateCartQuantitySerializer,
                             UsedCarSerializer)
 from .filters import AccessoryFilter, CarModelFilter, UsedCarFilter
+from .pricing import base_price_for, calculate_unit_price
 
 ALLOWED_SORT_FIELDS = {
     'price': 'price',
@@ -52,24 +56,13 @@ def find_matching_cart_item(
         [f.id for f in features]
     )
 
-    print("Request Features:", new_feature_ids)
-
     for item in existing_items:
 
         config = item.configuration
 
-        print(f"\nChecking CartItem #{item.id}")
-
         same_engine = (
             config.engine_id ==
             (engine.id if engine else None)
-        )
-
-        print(
-            "ENGINE:",
-            config.engine_id,
-            engine.id if engine else None,
-            same_engine
         )
 
         same_transmission = (
@@ -77,23 +70,9 @@ def find_matching_cart_item(
             (transmission.id if transmission else None)
         )
 
-        print(
-            "TRANSMISSION:",
-            config.transmission_id,
-            transmission.id if transmission else None,
-            same_transmission
-        )
-
         same_brake = (
             config.brake_id ==
             (brake.id if brake else None)
-        )
-
-        print(
-            "BRAKE:",
-            config.brake_id,
-            brake.id if brake else None,
-            same_brake
         )
 
         same_exhaust = (
@@ -101,23 +80,9 @@ def find_matching_cart_item(
             (exhaust.id if exhaust else None)
         )
 
-        print(
-            "EXHAUST:",
-            config.exhaust_id,
-            exhaust.id if exhaust else None,
-            same_exhaust
-        )
-
         same_color = (
             config.color_id ==
             (color.id if color else None)
-        )
-
-        print(
-            "COLOR:",
-            config.color_id,
-            color.id if color else None,
-            same_color
         )
 
         same_wheel = (
@@ -125,34 +90,11 @@ def find_matching_cart_item(
             (wheel.id if wheel else None)
         )
 
-        print(
-            "WHEEL:",
-            config.wheel_package_id,
-            wheel.id if wheel else None,
-            same_wheel
-        )
-
-        existing_feature_ids = sorted(
-            config.features.values_list(
-                'feature_id',
-                flat=True
-            )
-        )
-
-        print(
-            "FEATURES:",
-            existing_feature_ids,
-            new_feature_ids
-        )
+        existing_feature_ids = sorted([f.feature_id for f in config.features.all()])
 
         same_features = (
             existing_feature_ids ==
             new_feature_ids
-        )
-
-        print(
-            "FEATURES MATCH:",
-            same_features
         )
 
         if (
@@ -164,11 +106,8 @@ def find_matching_cart_item(
             same_color and
             same_features
         ):
-            print(f"Found matching CartItem #{item.id}")
 
             return item
-    
-    print("No matching CartItem found")
 
     return None
 
@@ -253,7 +192,7 @@ def calculate_configuration(request):
 
     # Engine
     if 'engine_id' in data:
-        engine = CarModelEngine.objects.get(id=data['engine_id'], car_model=car)
+        engine = get_object_or_404(CarModelEngine, id=data['engine_id'], car_model=car)
         total_price += engine.price
         breakdown.append({
             "type": "engine",
@@ -263,10 +202,7 @@ def calculate_configuration(request):
 
     # Transmission
     if 'transmission_id' in data:
-        transmission = CarModelTransmission.objects.get(
-            id=data['transmission_id'],
-            car_model=car
-        )
+        transmission = get_object_or_404(CarModelTransmission, id=data['transmission_id'], car_model=car)
         total_price += transmission.price
         breakdown.append({
             "type": "transmission",
@@ -276,7 +212,7 @@ def calculate_configuration(request):
 
     # Brake
     if 'brake_id' in data:
-        brake = CarModelBrake.objects.get(id=data['brake_id'], car_model=car)
+        brake = get_object_or_404(CarModelBrake, id=data['brake_id'], car_model=car)
         total_price += brake.price
         breakdown.append({
             "type": "brake",
@@ -286,7 +222,7 @@ def calculate_configuration(request):
 
     # Exhaust
     if 'exhaust_id' in data:
-        exhaust = CarModelExhaust.objects.get(id=data['exhaust_id'], car_model=car)
+        exhaust = get_object_or_404(CarModelExhaust, id=data['exhaust_id'], car_model=car)
         total_price += exhaust.price
         breakdown.append({
             "type": "exhaust",
@@ -296,7 +232,7 @@ def calculate_configuration(request):
 
     # Color
     if 'color_id' in data:
-        color = CarModelColor.objects.get(id=data['color_id'], car_model=car)
+        color = get_object_or_404(CarModelColor, id=data['color_id'], car_model=car)
         total_price += color.price
         breakdown.append({
             "type": "color",
@@ -306,10 +242,7 @@ def calculate_configuration(request):
 
     # Wheels
     if 'wheel_package_id' in data:
-        wheel = CarModelWheelPackage.objects.get(
-            id=data['wheel_package_id'],
-            car_model=car
-        )
+        wheel = get_object_or_404(CarModelWheelPackage, id=data['wheel_package_id'], car_model=car)
         total_price += wheel.price
         breakdown.append({
             "type": "wheel",
@@ -355,12 +288,7 @@ def add_to_cart(request):
         customer=customer
     )
 
-    car = CarModel.objects.get(id=data['car_model_id'])
-
-    if (request.user.is_staff or request.user.groups.filter(name='VIP').exists()) and car.vip_price is not None:
-        unit_price = car.vip_price
-    else: 
-        unit_price = car.price
+    car = get_object_or_404(CarModel, id=data['car_model_id'])
 
     engine = None
     transmission = None
@@ -371,53 +299,38 @@ def add_to_cart(request):
 
     # Engine
     if 'engine_id' in data:
-        engine = CarModelEngine.objects.get(
-            id=data['engine_id'],
-            car_model=car
-        )
-        unit_price += engine.price
-
+        engine = get_object_or_404(CarModelEngine, id=data['engine_id'], car_model=car)
+    else: 
+        engine = CarModelEngine.objects.filter(car_model=car).order_by('price', 'id').first()
     # Transmission
     if 'transmission_id' in data:
-        transmission = CarModelTransmission.objects.get(
-            id=data['transmission_id'],
-            car_model=car
-        )
-        unit_price += transmission.price
+        transmission = get_object_or_404(CarModelTransmission, id=data['transmission_id'], car_model=car)
+    else:
+        transmission = CarModelTransmission.objects.filter(car_model=car).order_by('price', 'id').first()
 
     # Brake
     if 'brake_id' in data:
-        brake = CarModelBrake.objects.get(
-            id=data['brake_id'],
-            car_model=car
-        )
-        unit_price += brake.price
+        brake = get_object_or_404(CarModelBrake, id=data['brake_id'], car_model=car)
+    else:
+        brake = CarModelBrake.objects.filter(car_model=car).order_by('price', 'id').first()
 
     # Exhaust
     if 'exhaust_id' in data:
-        exhaust = CarModelExhaust.objects.get(
-            id=data['exhaust_id'],
-            car_model=car
-        )
-        unit_price += exhaust.price
+        exhaust = get_object_or_404(CarModelExhaust, id=data['exhaust_id'], car_model=car)
+    else:
+        exhaust = CarModelExhaust.objects.filter(car_model=car).order_by('price', 'id').first()
 
     # Wheels
     if 'wheel_package_id' in data:
-        wheel = CarModelWheelPackage.objects.get(
-            id=data['wheel_package_id'],
-            
-            car_model=car
-        )
-        unit_price += wheel.price
+        wheel = get_object_or_404(CarModelWheelPackage, id=data['wheel_package_id'], car_model=car)
+    else:
+        wheel = CarModelWheelPackage.objects.filter(car_model=car).order_by('price', 'id').first()
 
     # Colors
     if 'color_id' in data:
-        color = CarModelColor.objects.get(
-            id=data['color_id'],
-         
-            car_model=car
-        )
-        unit_price += color.price
+        color = get_object_or_404(CarModelColor, id=data['color_id'], car_model=car)
+    else:
+        color = CarModelColor.objects.filter(car_model=car).order_by('price', 'id').first()
 
     # Features
     features = []
@@ -427,6 +340,13 @@ def add_to_cart(request):
             id__in=data['feature_ids'],
             car_model=car
         )
+        
+        if len(features) != len(data['feature_ids']):
+            return Response(
+                {"error": "One or more selected features are invalid for this car model"},
+                status=400
+            )
+        
     categories_seen = set()
 
     for feature in features:
@@ -448,7 +368,14 @@ def add_to_cart(request):
             )
         categories_seen.add(category_id)
 
-        unit_price += feature.price
+    unit_price = calculate_unit_price(
+        request.user,
+        car,
+        [engine, transmission, brake, exhaust, wheel, color],
+        features,
+    )
+
+    base_price = base_price_for(request.user, car)
 
     matching_item = find_matching_cart_item(
         cart=cart,
@@ -478,7 +405,7 @@ def add_to_cart(request):
         cart=cart,
         car_model=car,
         quantity=data['quantity'],
-        base_price=car.price,
+        base_price=base_price,
         unit_price=unit_price
     )
 
@@ -532,6 +459,15 @@ def view_cart(request):
 
     items = cart.items.all()
 
+    for item in items:
+        config = item.configuration
+        features = [f.feature for f in config.features.all()]
+        options = [config.engine, config.transmission, config.brake,
+                config.exhaust, config.wheel_package, config.color]
+        item.unit_price = calculate_unit_price(request.user, item.car_model, options, features)
+        item.base_price = base_price_for(request.user, item.car_model)
+        item.save()
+
     serializer = CartItemSerializer(items, many=True)
 
     cart_total = sum(
@@ -566,6 +502,25 @@ def remove_cart_item(request, item_id):
 
     return Response({
         "message": "Item removed from cart"
+    })
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def clear_cart(request):
+
+    customer = request.user.customer_profile
+
+    try:
+        cart = Cart.objects.get(customer=customer)
+        cart.items.all().delete()
+    except Cart.DoesNotExist:
+        return Response(
+            {"error": "Cart not found"},
+            status=404
+        )
+
+    return Response({
+        "message": "Cart cleared"
     })
 
 @api_view(['PATCH'])
@@ -694,3 +649,102 @@ def accessory_detail(request, pk):
 
     serializer = AccessorySerializer(accessory, context={'request': request})
     return Response(serializer.data)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def place_order(request):
+    customer = request.user.customer_profile
+
+    try:
+        cart = Cart.objects.prefetch_related(
+            'items__configuration__features__feature__feature',
+            'items__configuration__engine__engine',
+            'items__configuration__transmission__transmission',
+            'items__configuration__brake__brake',
+            'items__configuration__exhaust__exhaust',
+            'items__configuration__wheel_package__package__wheel_design',
+            'items__configuration__wheel_package__package__wheel_size',
+            'items__configuration__wheel_package__package__tyre',
+            'items__configuration__wheel_package__package__tyre_size',
+            'items__configuration__wheel_package__package__color',
+            'items__configuration__color__color',
+            'items__car_model__car__brand',
+        ).get(customer=customer)
+
+    except Cart.DoesNotExist:
+        return Response({"error": "Cart is empty"}, status=400)
+
+    if not cart.items.exists():
+        return Response({"error": "Cart is empty"}, status=400)
+
+
+    for item in cart.items.all():
+        config = item.configuration
+
+        required_selections = [
+            (config.engine, item.car_model.car_model_engine, "engine"),
+            (config.color, item.car_model.car_model_colors, "color"),
+            (config.transmission, item.car_model.car_model_transmissions, "transmission"),
+            (config.brake, item.car_model.car_model_brakes, "brake"),
+            (config.exhaust, item.car_model.car_model_exhausts, "exhaust"),
+            (config.wheel_package, item.car_model.wheel_packages, "wheel package"),
+        ]
+
+        for selection, available_options, name in required_selections:
+            if selection is None and available_options.exists():
+                return Response({
+                    "error": f"Cart item {item.id} is missing a {name} selection."
+                }, status=400)
+
+    total = Decimal('0.00')
+
+    for item in cart.items.all():
+        config = item.configuration
+        features = [f.feature for f in config.features.all()]
+        options = [config.engine, config.transmission, config.brake,
+                config.exhaust, config.wheel_package, config.color]
+        item.unit_price = calculate_unit_price(request.user, item.car_model, options, features)
+        total += item.unit_price * item.quantity
+
+    settings_row = SiteSettings.objects.first()
+    percent = settings_row.deposit_percent if settings_row else Decimal('10.00')
+    deposit = (total * percent / 100).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+    with transaction.atomic():
+        order = Order.objects.create(
+            customer=customer,
+            total_price=total,
+            deposit_percent=percent,
+            deposit_amount=deposit
+        )
+
+        for item in cart.items.all():
+            config = item.configuration
+            features = [f.feature for f in config.features.all()]
+            options = [config.engine, config.transmission, config.brake,
+                    config.exhaust, config.wheel_package, config.color]
+            unit_price = calculate_unit_price(request.user, item.car_model, options, features)
+            
+            for _ in range(item.quantity):
+                order_item = OrderItem.objects.create(
+                    order=order,
+                    car_model=item.car_model,
+                    engine=config.engine,
+                    transmission=config.transmission,
+                    brake=config.brake,
+                    exhaust=config.exhaust,
+                    wheel_package=config.wheel_package,
+                    color=config.color,
+                    price=unit_price
+                )
+
+                order_item.features.set([f.feature for f in config.features.all()])
+
+        cart.items.all().delete()
+    return Response({"message": "Order placed successfully",
+                     "order_id": order.id,
+                     "status": order.status,
+                     "total_price": str(order.total_price),
+                     "deposit_percent": str(order.deposit_percent),
+                     "deposit_amount": str(order.deposit_amount)
+                     }, status=201)

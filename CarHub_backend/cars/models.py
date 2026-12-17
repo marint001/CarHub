@@ -1,5 +1,6 @@
 from django.db import models, IntegrityError, transaction
-from django.core.validators import RegexValidator
+from django.core.validators import MaxValueValidator, RegexValidator, MinValueValidator
+from django.core.exceptions import ValidationError
 from .code_generator import assign_code
 
 # Create your models here.
@@ -84,6 +85,9 @@ class CarModelEngine(models.Model):
     car_model = models.ForeignKey(CarModel, on_delete=models.CASCADE, related_name='car_model_engine')
     engine = models.ForeignKey(Engine, on_delete=models.CASCADE)
     price = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self):
+        return f"{self.car_model} - {self.engine}"
 
 class FeatureCategory(models.Model):
     name = models.CharField(max_length=100, unique=True)
@@ -482,3 +486,120 @@ class AccessoryCompatibility(models.Model):
 
     class Meta:
         unique_together = ('accessory', 'car', 'year')
+
+class SiteSettings(models.Model):
+    deposit_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10.00, validators=[MinValueValidator(0), MaxValueValidator(100)])
+
+    def __str__(self):
+        return f"Site Settings - Deposit Percent: {self.deposit_percent}%"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+class CarUnit(models.Model):
+
+    class Status(models.TextChoices):
+            AVAILABLE = 'available', 'Available'
+            RESERVED = 'reserved', 'Reserved'
+            SOLD = 'sold', 'Sold'
+            ON_ORDER = 'on_order', 'On Order'
+
+    code = models.CharField(max_length=20, unique=True, blank=True, null=True)
+    vin = models.CharField(
+            max_length=17,
+            unique=True,
+            null=True,
+            blank=True,
+            validators=[
+                RegexValidator(
+                    regex=r'^[A-HJ-NPR-Z0-9]{17}$',
+                    message='Enter a valid 17-character VIN in uppercase.'
+                )
+            ]
+        )
+    car_model = models.ForeignKey(CarModel, on_delete=models.PROTECT, related_name='units')
+    engine = models.ForeignKey(CarModelEngine, on_delete=models.PROTECT, related_name='units', null=True, blank=True)
+    transmission = models.ForeignKey(CarModelTransmission, on_delete=models.PROTECT, related_name='units', null=True, blank=True)
+    brake = models.ForeignKey(CarModelBrake, on_delete=models.PROTECT, related_name='units', null=True, blank=True)
+    exhaust = models.ForeignKey(CarModelExhaust, on_delete=models.PROTECT, related_name='units', null=True, blank=True)
+    wheel_package = models.ForeignKey(CarModelWheelPackage, on_delete=models.PROTECT, related_name='units', null=True, blank=True)
+    color = models.ForeignKey(CarModelColor, on_delete=models.PROTECT, related_name='units', null=True, blank=True)
+    features = models.ManyToManyField(CarModelFeature, related_name='units', blank=True)
+    source = models.CharField(max_length=50, choices=[('lot', 'Lot'), ('factory', 'Factory')], default='factory')
+    status = models.CharField(max_length=50, choices=Status.choices, default=Status.ON_ORDER)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        for field in ['engine', 'transmission', 'brake', 'exhaust', 'wheel_package', 'color']:
+            related_obj = getattr(self, field)
+            if related_obj and related_obj.car_model != self.car_model:
+                raise ValidationError({field: f'This {field} is not for this car model.'})
+
+    def save(self, *args, **kwargs):
+            if not self.code:
+                for attempt in range(5):
+                    self.code = assign_code(CarUnit, '004')
+                    try:
+                        with transaction.atomic():
+                            super().save(*args, **kwargs)
+                        return
+                    except IntegrityError:
+                        if CarUnit.objects.filter(code=self.code).exists():
+                            continue
+                        else:
+                            raise
+                raise IntegrityError("Could not assign a unique code after 5 attempts")
+            else:
+                super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.code} - {self.car_model}"
+
+class Order(models.Model):
+
+    class Status(models.TextChoices):
+        PENDING_DEPOSIT = 'pending_deposit', 'Pending Deposit'
+        RESERVED = 'reserved', 'Reserved'
+        READY_FOR_PICKUP = 'ready_for_pickup', 'Ready for Pickup'
+        COMPLETED = 'completed', 'Completed'
+        CANCELLED_BY_CUSTOMER = 'cancelled_by_customer', 'Cancelled by Customer'
+        CANCELLED_BY_SHOP = 'cancelled_by_shop', 'Cancelled by Shop'
+
+    customer = models.ForeignKey('accounts.CustomerProfile', on_delete=models.PROTECT, related_name='orders')
+    status = models.CharField(max_length=50, choices=Status.choices, default=Status.PENDING_DEPOSIT)
+    total_price = models.DecimalField(max_digits=12, decimal_places=2)
+    deposit_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10.00, validators=[MinValueValidator(0), MaxValueValidator(100)])
+    deposit_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Order #{self.id} - {self.customer.user.username}"
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
+    car_model = models.ForeignKey(CarModel, on_delete=models.PROTECT, related_name='order_items')
+    engine = models.ForeignKey(CarModelEngine, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    transmission = models.ForeignKey(CarModelTransmission, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    brake = models.ForeignKey(CarModelBrake, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    exhaust = models.ForeignKey(CarModelExhaust, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    wheel_package = models.ForeignKey(CarModelWheelPackage, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    color = models.ForeignKey(CarModelColor, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    features = models.ManyToManyField(CarModelFeature, related_name='order_items', blank=True)
+    unit = models.ForeignKey(CarUnit, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    price = models.DecimalField(max_digits=12, decimal_places=2)
+
+    def __str__(self):
+        return f"Order #{self.order.id} - {self.car_model}"
+
+class Payment(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='payments')
+    kind = models.CharField(max_length=50, choices=[('deposit', 'Deposit'), ('final', 'Final'), ('refund', 'Refund')])
+    method = models.CharField(max_length=50, choices=[('cash', 'Cash'), ('qr_code', 'Qr Code'), ('card', 'Card')])
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Payment #{self.id} - Order #{self.order.id} - {self.amount}"
