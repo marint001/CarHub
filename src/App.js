@@ -15,6 +15,9 @@ import NewsletterSignup from './components/NewsletterSignup';
 import NewCars from './components/NewCars';
 import UsedCars from './components/UsedCars';
 import CarDetailPage from './components/CarDetailPage';
+import CheckoutPage from './components/CheckoutPage';
+import CarComparePage from './components/CarComparePage';
+import AccessoriesPage from './components/AccessoriesPage';
 import Features from './components/Features';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
@@ -44,36 +47,57 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleBackToPrevious = () => {
-    if (carSource === 'new') {
-      setCurrentPage('newcars');
-    } else if (carSource === 'used') {
-      setCurrentPage('usedcars');
-    } else {
-      setCurrentPage('home');
-    }
+  const handleCheckout = () => {
+    setCurrentPage('checkout');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleViewDetails = (car) => {
+    setSelectedCar(car);
+    setCurrentPage('detail');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const renderPage = () => {
     switch(currentPage) {
       case 'newcars':
-        return <NewCars cars={carsData.filter(c => c.year >= 2020)} onViewDetails={(car) => handleNavigate('detail', car, 'new')} />;
+        return <NewCars 
+          cars={carsData.filter(c => c.year >= 2020)} 
+          onViewDetails={handleViewDetails}
+        />;
       case 'usedcars':
-        return <UsedCars cars={carsData.filter(c => c.year < 2020)} onViewDetails={(car) => handleNavigate('detail', car, 'used')} />;
+        return <UsedCars 
+          cars={carsData.filter(c => c.year < 2020)} 
+          onViewDetails={handleViewDetails}
+        />;
+      case 'accessories':
+        return <AccessoriesPage />;
+      case 'compare':
+        return <CarComparePage 
+          cars={carsData} 
+          onViewDetails={handleViewDetails}
+        />;
       case 'features':
         return <Features />;
       case 'contact':
         return <Contact />;
       case 'detail':
-        return <CarDetailPage car={selectedCar} onBack={handleBackToPrevious} />;
+        return <CarDetailPage 
+          car={selectedCar} 
+          onBack={() => setCurrentPage(carSource === 'new' ? 'newcars' : carSource === 'used' ? 'usedcars' : 'home')}
+        />;
+      case 'checkout':
+        return <CheckoutPage onBack={() => setCurrentPage('home')} />;
       case 'home':
       default:
         return (
           <>
             <HeroSlider />
             <SpecialOffers />
-            <CarCatalog cars={carsData} onViewDetails={(car) => handleNavigate('detail', car, 'home')} />
+            <CarCatalog 
+              cars={carsData} 
+              onViewDetails={handleViewDetails}
+            />
             <WhyChooseUs />
             <Testimonials />
             <BrandShowcase />
@@ -88,7 +112,7 @@ function App() {
       <CartProvider>
         <div className="App">
           <Navbar onNavigate={handleNavigate} currentPage={currentPage} />
-          <CartSidebar />
+          <CartSidebar onCheckout={handleCheckout} />
           <AnimatePresence mode="wait">
             <motion.div key={currentPage} variants={pageVariants} initial="initial" animate="animate" exit="exit">
               {renderPage()}

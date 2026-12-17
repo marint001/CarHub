@@ -1,8 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../context/CartContext';
 
 const CartSidebar = () => {
+  const navigate = useNavigate();
   const { 
     cartItems, 
     cartCount, 
@@ -26,21 +28,25 @@ const CartSidebar = () => {
     }
   };
 
-  const itemVariants = {
-    hidden: { opacity: 0, x: 50 },
-    visible: (i) => ({ 
-      opacity: 1, 
-      x: 0,
-      transition: { delay: i * 0.05 }
-    }),
-    exit: { opacity: 0, x: 50 }
+  const getItemPrice = (item) => {
+    if (item.isCustomized && item.finalPrice) {
+      return item.finalPrice;
+    }
+    if (typeof item.price === 'string') {
+      return parseFloat(item.price.replace(/[^0-9.-]+/g, '')) || 0;
+    }
+    return item.price || 0;
+  };
+
+  const handleCheckout = () => {
+    toggleCart();
+    navigate('/checkout/shipping');
   };
 
   return (
     <AnimatePresence>
       {isCartOpen && (
         <>
-          {/* Backdrop */}
           <motion.div 
             className="cart-backdrop"
             initial={{ opacity: 0 }}
@@ -49,7 +55,6 @@ const CartSidebar = () => {
             onClick={toggleCart}
           />
           
-          {/* Sidebar */}
           <motion.div 
             className="cart-sidebar"
             variants={sidebarVariants}
@@ -58,59 +63,53 @@ const CartSidebar = () => {
             exit="exit"
           >
             <div className="cart-header">
-              <h2>
-                🛒 Your Cart 
-                <span className="cart-count-badge">{cartCount}</span>
-              </h2>
+              <h2>🛒 Your Cart ({cartCount})</h2>
               <button className="cart-close" onClick={toggleCart}>×</button>
             </div>
 
             <div className="cart-items">
               {cartItems.length === 0 ? (
                 <div className="cart-empty">
-                  <span className="empty-emoji">🛒</span>
+                  <span>🛒</span>
                   <h3>Your cart is empty</h3>
                   <p>Add some vehicles to get started</p>
                 </div>
               ) : (
-                <AnimatePresence>
-                  {cartItems.map((item, index) => (
-                    <motion.div
-                      key={item.id}
-                      className="cart-item"
-                      variants={itemVariants}
-                      initial="hidden"
-                      animate="visible"
-                      exit="exit"
-                      custom={index}
-                    >
+                cartItems.map((item) => (
+                  <div key={item.id} className="cart-item">
+                    {item.icon ? (
+                      <div className="cart-item-icon">{item.icon}</div>
+                    ) : (
                       <img src={item.image} alt={item.name} />
-                      <div className="cart-item-details">
-                        <h4>{item.name}</h4>
-                        <p className="cart-item-brand">{item.brand}</p>
-                        <p className="cart-item-price">{item.price}</p>
-                        {item.customization && (
-                          <div className="cart-item-custom">
-                            <span>🎨 Customized</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="cart-item-actions">
-                        <div className="quantity-control">
-                          <button onClick={() => updateQuantity(item.id, item.quantity - 1)}>-</button>
-                          <span>{item.quantity}</span>
-                          <button onClick={() => updateQuantity(item.id, item.quantity + 1)}>+</button>
+                    )}
+                    <div className="cart-item-details">
+                      <h4>{item.name}</h4>
+                      <p className="cart-item-brand">{item.brand}</p>
+                      
+                      {item.isCustomized && item.customization && (
+                        <div className="cart-item-customization">
+                          <div className="custom-badge">✨ Customized</div>
+                          {item.customization.exteriorColor && (
+                            <div className="custom-detail">🎨 {item.customization.exteriorColor.name}</div>
+                          )}
+                          {item.customization.wheel && item.customization.wheel.price > 0 && (
+                            <div className="custom-detail">🛞 {item.customization.wheel.name}</div>
+                          )}
                         </div>
-                        <button 
-                          className="remove-btn"
-                          onClick={() => removeFromCart(item.id)}
-                        >
-                          🗑️
-                        </button>
+                      )}
+                      
+                      <p className="cart-item-price">${(getItemPrice(item) * item.quantity).toLocaleString()}</p>
+                    </div>
+                    <div className="cart-item-actions">
+                      <div className="quantity-control">
+                        <button onClick={() => updateQuantity(item.id, item.quantity - 1)}>-</button>
+                        <span>{item.quantity}</span>
+                        <button onClick={() => updateQuantity(item.id, item.quantity + 1)}>+</button>
                       </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
+                      <button className="remove-btn" onClick={() => removeFromCart(item.id)}>🗑️</button>
+                    </div>
+                  </div>
+                ))
               )}
             </div>
 
@@ -119,7 +118,7 @@ const CartSidebar = () => {
                 <div className="cart-summary">
                   <div className="summary-row">
                     <span>Subtotal:</span>
-                    <span>{cartTotal.toLocaleString()}</span>
+                    <span>${cartTotal.toLocaleString()}</span>
                   </div>
                   <div className="summary-row">
                     <span>Tax (10%):</span>
@@ -131,10 +130,8 @@ const CartSidebar = () => {
                   </div>
                 </div>
                 <div className="cart-actions">
-                  <button className="clear-cart" onClick={clearCart}>
-                    Clear Cart
-                  </button>
-                  <button className="checkout-btn">
+                  <button className="clear-cart" onClick={clearCart}>Clear Cart</button>
+                  <button className="checkout-btn" onClick={handleCheckout}>
                     Proceed to Checkout →
                   </button>
                 </div>
