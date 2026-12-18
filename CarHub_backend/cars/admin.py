@@ -1,5 +1,7 @@
 from django.contrib import admin
 from django import forms
+
+from .auto_select import only_choice_features, standard_features
 from .models import (Brand, Car, CarModel, CarUnit, Engine, CarModelEngine, FeatureCategory, Feature, Payment, Transmission, CarModelTransmission, Brake, CarModelBrake, Exhaust, CarModelExhaust, CarModelWheelPackage,
                       WheelPackage, WheelDesign, Tyre, WheelSize, TyreSize, Color, CarModelFeature, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Accessory, AccessoryImage, AccessoryCompatibility, 
                       CarModelColor, SiteSettings, Order, OrderItem)
@@ -495,6 +497,10 @@ class CarUnitForm(forms.ModelForm):
 
         for f in features:
             category = f.feature.category
+
+            if not f.feature.category.is_configurable:
+                continue  # Skip non-configurable categories
+
             if category.id in seen:
                 raise forms.ValidationError(
                     f'Only one feature can be selected from {category.name}.'
@@ -556,6 +562,14 @@ class CarUnitAdmin(admin.ModelAdmin):
     # Lock the car model after creation
     def get_readonly_fields(self, request, obj=None):
         return ['car_model'] if obj else []
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        # New unit: pre-select standard and only-choice features
+        if not change:
+            car = form.instance.car_model
+            chosen = list(standard_features(car)) + only_choice_features(car)
+            form.instance.features.set(chosen)
 
 class OrderItemInline(admin.StackedInline):
     model = OrderItem

@@ -6,13 +6,17 @@ RESPONSE DEFAULTS (apply to every reply unless I override):
 - At 15+ messages, offer once to summarize key context for a fresh chat.
 - If I request a correction, note once that editing my last message saves tokens.
 
-CarHub — session summary (updated 2026-12-17)
+CarHub — session summary (updated 2026-12-18)
 
 Project: Django + DRF backend, React frontend (own repo folder `CarHub_Frontend`, integration planned to start around 2026-12-20). Long-form docs: SYSTEM_DOCUMENTATION.md and PROGRESS.md at repo root — read both before continuing. Where they disagree, this file is newer.
 
 User context: New to Python/coding, learning as they build. Wants to write model/logic code themselves; I review and explain concepts rather than writing it for them. Only implement directly if explicitly asked (documentation updates like this file are fine to do directly). When guiding, name the file and line, and show a small before/after for anything new to them.
 
-Environment: the virtualenv is `.venv` at the repo root (plain `python` resolves to it). `CarHub_backend/venv` is stale and lacks `django_extensions`. Branch `marint`. `__pycache__` files are tracked by git, so they show up as noise in `git status`.
+Teaching style (user's standing request): guide one small step at a time: file and line, what to add and why, a before/after or fill-in-the-blanks example with a code hint. Wait for the user to write it, then review it. If they seem lost, make it simpler. Ask open questions before starting each task. The user can spend about 5 to 8 hours a day.
+
+Environment: the virtualenv is `.venv` at the repo root (plain `python` resolves to it). `CarHub_backend/venv` is stale and lacks `django_extensions`. After the repos were merged, work happens in `d:\Me\Code\CarHub-merged`, `main` is the base branch, and the user wants to keep using the branch name `marint` (it was fully behind `main`, so `git switch marint; git merge --ff-only main; git push origin marint` works; check `git branch` to see whether this was done). `__pycache__` files were untracked in the merge.
+
+Editor auto-import slip seen 2026-12-18: the editor inserted `from CarHub_backend.cars.auto_select import ...` in `admin.py`; use relative imports (`from .auto_select import ...`) and check imports after every autocomplete.
 
 Done so far (user-written, reviewed):
 - CarModel, UsedCar, Accessory: models, admin, serializers, filters, views, URLs. Cart: add/view/update/remove/clear, VIP pricing, paint color, one feature per category.
@@ -29,14 +33,24 @@ Business rules (decided by the user):
 
 - Place order (finished 2026-12-16, tested in Postman): `POST /api/cars/orders/place/`. Prices come from `cars/pricing.py`, shared by `add_to_cart`, `view_cart` and `place_order`. `add_to_cart` fills any unchosen main option with the cheapest one. `view_cart` recalculates and saves current prices. Price is frozen when the order is placed. Place order refuses an empty cart and a cart item whose option was removed by admin. One `OrderItem` per car.
 
-Next, in order:
-1. Auto-select features (cart and `CarUnit` admin), rules below.
-2. Pay deposit (fake provider, always succeeds): assign or create units; lock rows with `select_for_update` inside `transaction.atomic()`.
-3. Unpaid orders expire one week after being placed; new status `expired`; an expired order cannot be paid.
+Auto-select (finished 2026-12-18, user-written, tested): `cars/auto_select.py` has `standard_features(car)` and `only_choice_features(car)`. Used in `add_to_cart` (omitted `feature_ids` = only-choice features; standard features are always added; a customer-sent list is respected for configurable ones), in the one-feature-per-category check (configurable categories only), in `calculate_configuration`, and in the `CarUnit` admin (`save_related` pre-selects on creation; `CarUnitForm.clean_features` enforces one per category for configurable categories only). Also fixed 2026-12-18: `calculate_configuration` now uses `base_price_for` (VIP price) like the cart.
+
+Next, in order (plan: pay deposit and expiry first, customer order endpoints before frontend integration around 2026-12-20):
+1. Pay deposit (fake provider, always succeeds): assign or create units; lock rows with `select_for_update` inside `transaction.atomic()`. Build order: (a) shared function in `cars/deposit.py` (file created, empty), (b) fake payment endpoint calling it, (c) admin hook so a staff-added deposit `Payment` row runs the same function, (d) locking and the "first to pay gets the car" rule.
+2. Unpaid orders expire one week after being placed; new status `expired`; an expired order cannot be paid.
+3. Customer order list/detail endpoints.
 4. Final payment in store -> order completed, unit sold.
 5. Cancel by customer / by shop (refund).
 6. Similar-unit suggestions for staff.
-7. Customer order list/detail endpoints.
+7. Stage payments for on-order cars (later, when the user has time to fine-tune).
+
+Decisions for the first version of pay deposit (agreed 2026-12-18):
+- The online call takes `method` (`qr_code` or `card`) in the body; card details are ignored; one call that always succeeds. The amount is the order's stored `deposit_amount`, even if `SiteSettings` changed later.
+- A second deposit attempt on an order that already has one returns 400 (one deposit only in the first version).
+- Cash deposit: staff add a `Payment` row (kind deposit, method cash) in the order admin; the same shared function runs.
+- Several in-stock units match: take the oldest by `created_at`.
+- A matched in-stock unit goes `available` -> `reserved`. A newly created unit stays `on_order` until staff change it by hand after the car arrives. `OrderItem.unit` is filled in both cases. Order goes to `reserved` after the deposit. (Proposed by Claude, user agreed; confirm status names when coding.)
+- Later, not now: there may be several payments depending on the car's stage (shipped, arrived at port). Keep `Payment.kind` flexible; design it after the first version works.
 
 Order admin lock: code written and reviewed 2026-12-17, not yet confirmed tested in admin (`status`, item `unit` and adding payments stay editable; the rest is read-only).
 
@@ -59,6 +73,7 @@ Still open:
 - `AccessoryFilter`: `brand` + `year` together can match across two different compatibility rows.
 - `AccessorySerializer` omits `code`, `requires_installation`, `installation_fee`.
 - `calculate_configuration` still ignores invalid `feature_ids` and does not enforce one feature per category.
+- Cart and order responses show only a feature's name, not its category, so two features can both read "Yes" or "2 USB-C". The frontend may need the category name added in the serializer.
 - Admin-form rules (`CarUnit` option filtering, feature limit) do not protect API writes; views must validate themselves.
 
 Common slips to watch in review: typos in request keys (DRF silently ignores unknown keys), forgetting `makemigrations`/`migrate`, mis-indented blocks, computing a check but not adding it to the final `if`, editor auto-import/autocomplete inserting the wrong module or nonexistent field names, using an optional value without checking it exists.

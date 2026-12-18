@@ -1,6 +1,6 @@
 # CarHub System Documentation
 
-Last updated: 2026-12-17 (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
+Last updated: 2026-12-18 (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
 
 ## 1. Purpose of this document
 
@@ -282,7 +282,8 @@ Rules:
 - The cart does not reserve stock. Only paying the deposit does.
 - The rest of the price is paid in store when the customer receives the car.
 - The deposit is refunded if the shop cannot supply the car, and kept if the customer cancels.
-- **Planned:** one deposit per order (QR or card online, or cash recorded by staff). Each car gets an available unit whose car model, options and features all match exactly; otherwise a new `on_order` unit is created. Whoever pays first gets the in-stock car.
+- **Planned:** one deposit per order (QR or card online, or cash recorded by staff in the order admin). Each car gets an available unit whose car model, options and features all match exactly (the oldest if several); otherwise a new `on_order` unit is created. Whoever pays first gets the in-stock car. The code goes in `cars/deposit.py`, shared by the API and the admin.
+- **Later:** stage payments for on-order cars (shipped, arrived at port) are not designed yet.
 - **Planned:** an order unpaid for one week becomes `expired` and can no longer be paid.
 
 ## 8. API surface
@@ -347,7 +348,7 @@ The detail response combines base model data, images, dimensional specifications
 
 ### 9.3 Configuration calculation
 
-The client submits a car-model ID and optional join-row IDs. The backend verifies that option rows belong to the selected car, adds their price adjustments, and returns a total and breakdown.
+The client submits a car-model ID and optional join-row IDs. The backend verifies that option rows belong to the selected car, adds their price adjustments, and returns a total and breakdown. The base price is VIP-aware (`base_price_for` in `cars/pricing.py`), the same as the cart. Auto-selected free features (see 9.4) appear in the breakdown with price 0.
 
 Object lookup errors for several option IDs are not consistently converted into controlled `400` or `404` responses.
 
@@ -357,7 +358,7 @@ The endpoint validates input, obtains the customer's cart, calculates a unit pri
 
 Any unchosen engine, transmission, brake, exhaust, wheel package or color defaults to the cheapest one for that car model. Prices come from `cars/pricing.py`, shared with `view_cart` (which recalculates current prices) and place order.
 
-**Planned:** auto-select free features. All free features in a non-configurable category (standard equipment, not removable by the customer), and the only feature of a configurable category if it is free (removable).
+Free features are auto-selected (cars/auto_select.py). All free features in a non-configurable category are standard equipment: they are always added and the customer cannot remove them. The only feature of a configurable category, if it is free, is added when the customer sends no `feature_ids`; if the customer sends a list, their choice is respected, so they can remove it. The one-feature-per-category check applies only to configurable categories. The `CarUnit` admin pre-selects the same features when a unit is created, and staff can untick any of them.
 
 **Known issue:** there are no automated cart tests.
 

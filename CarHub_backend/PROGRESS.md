@@ -1,6 +1,6 @@
 # CarHub Progress Tracker
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 Legend: [x] done and verified · [~] partially done / has known issues · [ ] not started
 
@@ -45,7 +45,7 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 - [x] Models and admin: `Order`, `OrderItem`, `Payment`, `SiteSettings` (deposit percent)
 - [x] Place order endpoint `POST /api/cars/orders/place/` (tested in Postman 2026-12-16/17)
 - [~] Lock order admin fields that should not change after ordering (code written, needs a test in admin)
-- [ ] Pay deposit (fake provider; QR or card online, staff can record cash in store), assigning or creating a `CarUnit`
+- [ ] Pay deposit (fake provider; QR or card online, staff can record cash in store), assigning or creating a `CarUnit` - IN PROGRESS: `cars/deposit.py` created (empty). Order: shared function, fake payment endpoint, admin cash-deposit hook, locking. One deposit per order for now; stage payments for on-order cars come later.
 - [ ] Unpaid orders expire after one week (new `expired` status)
 - [ ] Final payment in store
 - [ ] Cancel by customer / by shop (refund)
@@ -75,7 +75,8 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 
 ## 7. Stock / Inventory
 - [x] `CarUnit` model and admin: one row per physical car (available / reserved / sold / on_order)
-- [ ] Auto-select free features: all of them in a non-configurable category (customer cannot remove), or the only one in a configurable category (customer can remove)
+- [x] Auto-select free features (2026-12-18): all of them in a non-configurable category (customer cannot remove), or the only one in a configurable category (customer can remove). Works in `add_to_cart`, `calculate_configuration` and the `CarUnit` admin (pre-selected on creation). One-feature-per-category check applies only to configurable categories. Tested in Postman and admin.
+- [x] `calculate_configuration` now uses the VIP-aware base price (`base_price_for`), matching the cart (fixed 2026-12-18)
 - [ ] Assign units to orders on deposit payment (exact configuration match)
 - [ ] Suggest similar in-stock units to staff
 

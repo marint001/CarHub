@@ -16,6 +16,7 @@ from .serializers import    (AccessorySerializer, CarDetailSerializer, CarListSe
                             UsedCarSerializer)
 from .filters import AccessoryFilter, CarModelFilter, UsedCarFilter
 from .pricing import base_price_for, calculate_unit_price
+from .auto_select import standard_features, only_choice_features
 
 ALLOWED_SORT_FIELDS = {
     'price': 'price',
@@ -187,7 +188,7 @@ def calculate_configuration(request):
     except CarModel.DoesNotExist:
         return Response({"error": "Invalid car model"}, status=404)
 
-    total_price = car.price
+    total_price = base_price_for(request.user, car)
     breakdown = []
 
     # Engine
@@ -256,18 +257,26 @@ def calculate_configuration(request):
             id__in=data['feature_ids'],
             car_model=car
         )
+    else:
+        features = only_choice_features(car)
 
-        for f in features:
-            total_price += f.price
-            breakdown.append({
-                "type": "feature",
-                "name": f.feature.name,
-                "price": f.price
-            })
+    features = list(features)  # Convert to list for easier processing
+
+    for f in standard_features(car):
+        if f not in features:
+            features.append(f)
+
+    for f in features:
+        total_price += f.price
+        breakdown.append({
+            "type": "feature",
+            "name": f.feature.name,
+            "price": f.price
+        })
 
     return Response({
         "car_model": str(car),
-        "base_price": car.price,
+        "base_price": base_price_for(request.user, car),
         "total_price": total_price,
         "breakdown": breakdown
     })
@@ -346,7 +355,16 @@ def add_to_cart(request):
                 {"error": "One or more selected features are invalid for this car model"},
                 status=400
             )
-        
+
+    else:
+        features = only_choice_features(car)
+
+    features = list(features)  # Convert to list for easier processing
+
+    for f in standard_features(car):
+        if f not in features:
+            features.append(f)
+
     categories_seen = set()
 
     for feature in features:
@@ -357,6 +375,9 @@ def add_to_cart(request):
         category_name = (
             feature.feature.category.name
         )
+
+        if not feature.feature.category.is_configurable:
+            continue  # Skip non-configurable categories
         
         if category_id in categories_seen:
             return Response(
