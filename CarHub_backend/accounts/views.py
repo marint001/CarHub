@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from .serializers import UserSerializer
 from .serializers import CustomerRegisterSerializer
@@ -37,4 +37,17 @@ def customer_profile(request):
         "address": profile.address,
         "gender": profile.gender,
         "id_card": profile.id_card
+    })
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def staff_me(request):
+    user = request.user
+    return Response({
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "is_superuser": user.is_superuser,
     })
