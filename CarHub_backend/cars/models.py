@@ -566,6 +566,7 @@ class Order(models.Model):
         COMPLETED = 'completed', 'Completed'
         CANCELLED_BY_CUSTOMER = 'cancelled_by_customer', 'Cancelled by Customer'
         CANCELLED_BY_SHOP = 'cancelled_by_shop', 'Cancelled by Shop'
+        EXPIRED = 'expired', 'Expired'
 
     customer = models.ForeignKey('accounts.CustomerProfile', on_delete=models.PROTECT, related_name='orders')
     status = models.CharField(max_length=50, choices=Status.choices, default=Status.PENDING_DEPOSIT)

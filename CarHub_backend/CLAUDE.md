@@ -35,16 +35,17 @@ Business rules (decided by the user):
 
 Auto-select (finished 2026-12-18, user-written, tested): `cars/auto_select.py` has `standard_features(car)` and `only_choice_features(car)`. Used in `add_to_cart` (omitted `feature_ids` = only-choice features; standard features are always added; a customer-sent list is respected for configurable ones), in the one-feature-per-category check (configurable categories only), in `calculate_configuration`, and in the `CarUnit` admin (`save_related` pre-selects on creation; `CarUnitForm.clean_features` enforces one per category for configurable categories only). Also fixed 2026-12-18: `calculate_configuration` now uses `base_price_for` (VIP price) like the cart.
 
-Next, in order (plan: pay deposit and expiry first, customer order endpoints before frontend integration around 2026-12-20):
-1. Pay deposit (fake provider, always succeeds): assign or create units; lock rows with `select_for_update` inside `transaction.atomic()`. Build order: (a) shared function in `cars/deposit.py` (file created, empty), (b) fake payment endpoint calling it, (c) admin hook so a staff-added deposit `Payment` row runs the same function, (d) locking and the "first to pay gets the car" rule.
-2. Unpaid orders expire one week after being placed; new status `expired`; an expired order cannot be paid.
-3. Customer order list/detail endpoints.
+A friend is doing the frontend integration (started around 2026-12-20), so the order endpoints and a short API list for them come first.
+DONE 2026-12-20 (user-written, all tested): pay deposit and expiry. `cars/deposit.py` has `find_matching_unit` (exact match on model, six options and the feature set; `select_for_update`, oldest first), `create_on_order_unit`, `assign_units`, `expire_if_overdue` (`ORDER_EXPIRY_DAYS = 7`), `confirm_deposit` (shared by API and admin; call only inside `transaction.atomic()` with the order locked) and `pay_deposit(order_id, method)`. Endpoint `POST /api/cars/orders/<id>/pay-deposit/` body `{"method": "qr_code" | "card"}` (view `pay_order_deposit`; only the order's own customer; 400 with a message for a wrong method, an unpayable order or an expired order). `OrderAdmin.save_related` runs `confirm_deposit` when staff add a `deposit` Payment to a `pending_deposit` order, or shows a warning and marks the order `expired` if it is overdue. The expired status is saved first and the error is raised after the `with transaction.atomic()` block, otherwise the rollback would undo it. Migration 0020 added `expired`. Database is MySQL (InnoDB), so `select_for_update` really locks.
+
+Next, in order:
+1. Customer order list/detail endpoints (the frontend integration needs these; call `expire_if_overdue` on each order before returning it, so overdue orders show as `expired`).
 4. Final payment in store -> order completed, unit sold.
 5. Cancel by customer / by shop (refund).
 6. Similar-unit suggestions for staff.
 7. Stage payments for on-order cars (later, when the user has time to fine-tune).
 
-Decisions for the first version of pay deposit (agreed 2026-12-18):
+Decisions for the first version of pay deposit (agreed 2026-12-18, all implemented):
 - The online call takes `method` (`qr_code` or `card`) in the body; card details are ignored; one call that always succeeds. The amount is the order's stored `deposit_amount`, even if `SiteSettings` changed later.
 - A second deposit attempt on an order that already has one returns 400 (one deposit only in the first version).
 - Cash deposit: staff add a `Payment` row (kind deposit, method cash) in the order admin; the same shared function runs.
@@ -52,7 +53,11 @@ Decisions for the first version of pay deposit (agreed 2026-12-18):
 - A matched in-stock unit goes `available` -> `reserved`. A newly created unit stays `on_order` until staff change it by hand after the car arrives. `OrderItem.unit` is filled in both cases. Order goes to `reserved` after the deposit. (Proposed by Claude, user agreed; confirm status names when coding.)
 - Later, not now: there may be several payments depending on the car's stage (shipped, arrived at port). Keep `Payment.kind` flexible; design it after the first version works.
 
-Order admin lock: code written and reviewed 2026-12-17, not yet confirmed tested in admin (`status`, item `unit` and adding payments stay editable; the rest is read-only).
+Order admin lock: code written and reviewed 2026-12-17; adding deposit payments in the order admin was tested 2026-12-20, so the lock works for that part (`status`, item `unit` and adding payments stay editable; the rest is read-only).
+
+Progress estimate (2026-12-20): about 80% of the planned backend order flow is done (cart, place order, auto-select, pay deposit, expiry). Remaining: order list/detail, final payment, cancel and refund, similar-unit suggestions, stage payments, plus the "Still open" list. Not counted: tests (`cars/tests.py` is empty), payment-provider integration, used cars and accessories in orders.
+
+Known gaps left by the deposit work: staff can still change an order's `status` by hand in admin (that is how a staff member would mark a refund or a cancel for now); an `on_order` unit stays `on_order` until staff edit it; a deposit `Payment` added in admin on an expired order is recorded but nothing is reserved (staff must refund it by hand).
 
 Decisions for auto-select (made by the user 2026-12-17). Only free (price 0) features are ever auto-selected:
 - Category with `is_configurable=False` (standard equipment, comes with the car): auto-select all its free features for that car model, even if there are several. The customer cannot remove them. The one-feature-per-category rule applies only to configurable categories.

@@ -1,6 +1,6 @@
 from django.urls import path, include
 from .views import (accessory_detail, accessory_list, car_detail, car_list, calculate_configuration, add_to_cart, clear_cart, place_order, remove_cart_item, view_cart, update_cart_quantity,
-                    used_car_list, used_car_detail)
+                    used_car_list, used_car_detail, pay_order_deposit)
 
 urlpatterns = [
     path('', car_list),
@@ -16,4 +16,5 @@ urlpatterns = [
     path('accessories/', accessory_list),
     path('accessories/<int:pk>/', accessory_detail),
     path('orders/place/', place_order),
+    path('orders/<int:order_id>/pay-deposit/', pay_order_deposit),
 ]
