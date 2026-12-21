@@ -99,7 +99,6 @@ const AuthModal = ({ isOpen, onClose }) => {
     try {
       await login(loginForm.email, loginForm.password);
       onClose();
-      window.location.reload();
     } catch (err) { 
       setError(err.message);
       setTimeout(() => setError(''), 3000);
@@ -127,7 +126,6 @@ const AuthModal = ({ isOpen, onClose }) => {
     try {
       await register(registerForm.name, registerForm.email, registerForm.password, registerForm.phone);
       onClose();
-      window.location.reload();
     } catch (err) { 
       setError(err.message);
       setTimeout(() => setError(''), 3000);
@@ -227,9 +225,9 @@ const AuthModal = ({ isOpen, onClose }) => {
                     >
                       <span className="input-icon">📧</span>
                       <motion.input
-                        type="email"
-                        name="email"
-                        placeholder="Email Address"
+                        type="text"
+                        name="username"
+                        placeholder="Username"
                         value={loginForm.email}
                         onChange={(e) => setLoginForm({...loginForm, email: e.target.value})}
                         variants={inputVariants}
@@ -322,7 +320,7 @@ const AuthModal = ({ isOpen, onClose }) => {
                       <motion.input
                         type="text"
                         name="name"
-                        placeholder="Full Name"
+                        placeholder="Username"
                         value={registerForm.name}
                         onChange={(e) => setRegisterForm({...registerForm, name: e.target.value})}
                         variants={inputVariants}

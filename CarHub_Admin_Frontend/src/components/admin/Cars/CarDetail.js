@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
+import { getUsedCar, deleteUsedCar } from '../services/usedCars';
 
 const CarDetail = () => {
   const { id } = useParams();
@@ -22,35 +23,10 @@ const CarDetail = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate API call
-    setTimeout(() => {
-      // Sample car data
-      const carData = {
-        id: parseInt(id),
-        make: 'Toyota',
-        model: 'Camry',
-        year: 2023,
-        price: 32500,
-        mileage: 15000,
-        fuelType: 'Petrol',
-        transmission: 'Automatic',
-        status: 'Available',
-        description: 'Low mileage, full service history, one owner. Well-maintained vehicle with all service records. Features include leather seats, sunroof, navigation system, and premium sound system.',
-        images: [
-          'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=600&h=400&fit=crop',
-          'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=600&h=400&fit=crop&crop=center',
-          'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=600&h=400&fit=crop&crop=left'
-        ],
-        createdAt: '2026-06-26',
-        vin: '1HGCM82633A123456',
-        color: 'Silver',
-        engine: '2.5L 4-Cylinder',
-        horsepower: 203,
-        features: ['Leather Seats', 'Sunroof', 'Navigation', 'Premium Sound', 'Backup Camera']
-      };
-      setCar(carData);
-      setLoading(false);
-    }, 500);
+    getUsedCar(id)
+      .then((c) => setCar({ ...c, engine: '-', horsepower: '-', features: [] }))
+      .catch(() => setCar(null))
+      .finally(() => setLoading(false));
   }, [id]);
 
   const getStatusColor = (status) => {
@@ -62,10 +38,15 @@ const CarDetail = () => {
     return colors[status] || { bg: 'rgba(136, 136, 136, 0.15)', text: '#888888' };
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (window.confirm('Are you sure you want to delete this car?')) {
-      toast.success('Car deleted successfully!');
-      navigate('/admin/cars');
+      try {
+        await deleteUsedCar(id);
+        toast.success('Car deleted successfully!');
+        navigate('/admin/cars');
+      } catch (err) {
+        toast.error('Could not delete (it may be linked to an order)');
+      }
     }
   };
 

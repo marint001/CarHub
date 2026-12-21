@@ -6,6 +6,7 @@ import CarFilters from './CarFilters';
 import CarTableRow from './CarTableRow';
 import ConfirmDialog from '../../common/ConfirmDialog';
 import LoadingSpinner from '../../common/LoadingSpinner';
+import { listUsedCars, deleteUsedCar } from '../services/usedCars';
 
 const CarList = () => {
   const [cars, setCars] = useState([]);
@@ -14,91 +15,24 @@ const CarList = () => {
   const [deleteDialog, setDeleteDialog] = useState({ open: false, carId: null });
 
   useEffect(() => {
-    // Simulate API call with sample data
-    setTimeout(() => {
-      setCars([
-        {
-          id: 1,
-          make: 'Toyota',
-          model: 'Camry',
-          year: 2023,
-          price: 32500,
-          mileage: 15000,
-          status: 'Available',
-          fuelType: 'Petrol',
-          transmission: 'Automatic',
-          images: ['https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=100&h=100&fit=crop'],
-          createdAt: '2026-06-26',
-          description: 'Low mileage, full service history.'
-        },
-        {
-          id: 2,
-          make: 'BMW',
-          model: 'X5',
-          year: 2022,
-          price: 55000,
-          mileage: 20000,
-          status: 'Sold',
-          fuelType: 'Diesel',
-          transmission: 'Automatic',
-          images: ['https://images.unsplash.com/photo-1555215695-3004980ad54e?w=100&h=100&fit=crop'],
-          createdAt: '2026-06-25',
-          description: 'Luxury SUV with premium package.'
-        },
-        {
-          id: 3,
-          make: 'Mercedes',
-          model: 'E-Class',
-          year: 2023,
-          price: 68900,
-          mileage: 8000,
-          status: 'Reserved',
-          fuelType: 'Petrol',
-          transmission: 'Automatic',
-          images: ['https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=100&h=100&fit=crop'],
-          createdAt: '2026-06-24',
-          description: 'Executive luxury sedan.'
-        },
-        {
-          id: 4,
-          make: 'Audi',
-          model: 'Q7',
-          year: 2023,
-          price: 72900,
-          mileage: 5000,
-          status: 'Available',
-          fuelType: 'Diesel',
-          transmission: 'Automatic',
-          images: ['https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=100&h=100&fit=crop'],
-          createdAt: '2026-06-23',
-          description: 'Premium SUV with advanced features.'
-        },
-        {
-          id: 5,
-          make: 'Honda',
-          model: 'Civic',
-          year: 2023,
-          price: 28500,
-          mileage: 10000,
-          status: 'Available',
-          fuelType: 'Petrol',
-          transmission: 'CVT',
-          images: ['https://images.unsplash.com/photo-1590362891991-f776e747a588?w=100&h=100&fit=crop'],
-          createdAt: '2026-06-22',
-          description: 'Sporty and efficient compact sedan.'
-        }
-      ]);
-      setLoading(false);
-    }, 1000);
+    listUsedCars()
+      .then(setCars)
+      .catch(() => toast.error('Failed to load cars'))
+      .finally(() => setLoading(false));
   }, []);
 
   const handleDelete = (id) => {
     setDeleteDialog({ open: true, carId: id });
   };
 
-  const confirmDelete = () => {
-    setCars(cars.filter(car => car.id !== deleteDialog.carId));
-    toast.success('Car deleted successfully! 🗑️');
+  const confirmDelete = async () => {
+    try {
+      await deleteUsedCar(deleteDialog.carId);
+      setCars(cars.filter(car => car.id !== deleteDialog.carId));
+      toast.success('Car deleted successfully! 🗑️');
+    } catch (err) {
+      toast.error('Could not delete (it may be linked to an order)');
+    }
     setDeleteDialog({ open: false, carId: null });
   };
 

@@ -13,7 +13,10 @@ const CartSidebar = () => {
     toggleCart, 
     removeFromCart, 
     updateQuantity,
-    clearCart 
+    clearCart,
+    cartError,
+    serverItems,
+    localItems
   } = useCart();
 
   const sidebarVariants = {
@@ -67,6 +70,7 @@ const CartSidebar = () => {
               <button className="cart-close" onClick={toggleCart}>×</button>
             </div>
 
+            {cartError && <div style={{ background: '#fdecea', color: '#b71c1c', padding: '8px 14px', fontSize: 13 }}>{cartError}</div>}
             <div className="cart-items">
               {cartItems.length === 0 ? (
                 <div className="cart-empty">
@@ -80,11 +84,16 @@ const CartSidebar = () => {
                     {item.icon ? (
                       <div className="cart-item-icon">{item.icon}</div>
                     ) : (
-                      <img src={item.image} alt={item.name} />
+                      <img src={item.image} alt={item.name} loading="lazy" decoding="async" />
                     )}
                     <div className="cart-item-details">
                       <h4>{item.name}</h4>
                       <p className="cart-item-brand">{item.brand}</p>
+                      {item.details && item.details.length > 0 && (
+                        <div className="cart-item-customization">
+                          {item.details.map((d) => (<div key={d} className="custom-detail">• {d}</div>))}
+                        </div>
+                      )}
                       
                       {item.isCustomized && item.customization && (
                         <div className="cart-item-customization">
@@ -115,6 +124,11 @@ const CartSidebar = () => {
 
             {cartItems.length > 0 && (
               <div className="cart-footer">
+                {localItems.length > 0 && (
+                  <p style={{ fontSize: 12, color: '#888', margin: '0 0 8px' }}>
+                    Used cars and accessories can't be ordered online yet. Only new cars are sent when you place an order.
+                  </p>
+                )}
                 <div className="cart-summary">
                   <div className="summary-row">
                     <span>Subtotal:</span>

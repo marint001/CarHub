@@ -62,9 +62,7 @@ const CarComparePage = ({ cars, onViewDetails }) => {
   };
 
   const handleViewDetails = (car) => {
-    if (onViewDetails) {
-      onViewDetails(car);
-    }
+    navigate(`/car/${car.id}`);
   };
 
   const getBestInCategory = (spec, carsList) => {
@@ -89,13 +87,11 @@ const CarComparePage = ({ cars, onViewDetails }) => {
   };
 
   const comparisonSpecs = [
-    { key: 'price', label: 'Price', icon: '💰', unit: '', format: 'currency' },
-    { key: 'horsepower', label: 'Horsepower', icon: '⚡', unit: 'hp', format: 'number', higherIsBetter: true },
-    { key: 'acceleration', label: '0-60 mph', icon: '🏎️', unit: 's', format: 'decimal', higherIsBetter: false },
-    { key: 'topSpeed', label: 'Top Speed', icon: '💨', unit: 'mph', format: 'number', higherIsBetter: true },
-    { key: 'engine', label: 'Engine', icon: '🔧', unit: '', format: 'text' },
-    { key: 'year', label: 'Year', icon: '📅', unit: '', format: 'number' },
-    { key: 'range', label: 'Range', icon: '🔋', unit: 'miles', format: 'number' }
+    { key: 'price', label: 'Price', icon: '💰', unit: '' },
+    { key: 'year', label: 'Year', icon: '📅', unit: '' },
+    { key: 'horsepower', label: 'Drive', icon: '🚙', unit: '' },
+    { key: 'seats', label: 'Seats', icon: '💺', unit: '' },
+    { key: 'fuelTank', label: 'Fuel tank', icon: '⛽', unit: 'L' }
   ];
 
   return (
@@ -206,7 +202,7 @@ const CarComparePage = ({ cars, onViewDetails }) => {
                   ) : (
                     availableCars.map(car => (
                       <div key={car.id} className="selector-item" onClick={() => addCarToCompare(car)}>
-                        <img src={car.image} alt={car.name} />
+                        <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
                         <div className="selector-item-info">
                           <h4>{car.name}</h4>
                           <p>{car.brand} • {car.year}</p>
@@ -240,7 +236,7 @@ const CarComparePage = ({ cars, onViewDetails }) => {
                     <button className="remove-car" onClick={() => removeCar(car.id)}>×</button>
                     <div className="car-rank">{index + 1}</div>
                     <div className="car-image-wrapper">
-                      <img src={car.image} alt={car.name} />
+                      <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
                     </div>
                     <h3>{car.name}</h3>
                     <p className="car-brand">{car.brand}</p>
@@ -268,8 +264,7 @@ const CarComparePage = ({ cars, onViewDetails }) => {
                               {spec.label}
                             </div>
                             <div className="spec-item-value">
-                              {spec.format === 'currency' && <span className="currency">$</span>}
-                              {value}
+                                              {value}
                               {spec.unit && <span className="spec-unit"> {spec.unit}</span>}
                             </div>
                           </div>
@@ -305,74 +300,21 @@ const CarComparePage = ({ cars, onViewDetails }) => {
                   <p>See which vehicle excels in each category</p>
                 </div>
                 <div className="winner-grid">
-                  <div className="winner-card">
-                    <div className="winner-icon">⚡</div>
-                    <h4>Most Powerful</h4>
-                    <div className="winner-detail">
-                      {(() => {
-                        const mostPowerful = [...selectedCars].sort((a, b) => 
-                          parseInt(b.horsepower) - parseInt(a.horsepower)
-                        )[0];
-                        return (
-                          <>
-                            <div className="winner-name">{mostPowerful.name}</div>
-                            <div className="winner-stat">{mostPowerful.horsepower} hp</div>
-                          </>
-                        );
-                      })()}
+                  {[
+                    { icon: '💰', title: 'Lowest Price', best: [...selectedCars].sort((x, y) => x.priceNumber - y.priceNumber)[0], stat: (c) => c.price },
+                    { icon: '📅', title: 'Newest Model', best: [...selectedCars].sort((x, y) => y.year - x.year)[0], stat: (c) => c.year },
+                    { icon: '💺', title: 'Most Seats', best: [...selectedCars].sort((x, y) => (y.seats || 0) - (x.seats || 0))[0], stat: (c) => `${c.seats || 'N/A'} seats` },
+                    { icon: '⛽', title: 'Biggest Fuel Tank', best: [...selectedCars].sort((x, y) => (y.fuelTank || 0) - (x.fuelTank || 0))[0], stat: (c) => (c.fuelTank ? `${c.fuelTank} L` : 'N/A') }
+                  ].map((w) => (
+                    <div className="winner-card" key={w.title}>
+                      <div className="winner-icon">{w.icon}</div>
+                      <h4>{w.title}</h4>
+                      <div className="winner-detail">
+                        <div className="winner-name">{w.best.name}</div>
+                        <div className="winner-stat">{w.stat(w.best)}</div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="winner-card">
-                    <div className="winner-icon">🏎️</div>
-                    <h4>Quickest Acceleration</h4>
-                    <div className="winner-detail">
-                      {(() => {
-                        const quickest = [...selectedCars].sort((a, b) => 
-                          parseFloat(a.acceleration) - parseFloat(b.acceleration)
-                        )[0];
-                        return (
-                          <>
-                            <div className="winner-name">{quickest.name}</div>
-                            <div className="winner-stat">{quickest.acceleration} s</div>
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                  <div className="winner-card">
-                    <div className="winner-icon">💰</div>
-                    <h4>Best Value</h4>
-                    <div className="winner-detail">
-                      {(() => {
-                        const bestValue = [...selectedCars].sort((a, b) => 
-                          parseFloat(a.price.replace(/[^0-9.-]+/g, '')) - parseFloat(b.price.replace(/[^0-9.-]+/g, ''))
-                        )[0];
-                        return (
-                          <>
-                            <div className="winner-name">{bestValue.name}</div>
-                            <div className="winner-stat">{bestValue.price}</div>
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                  <div className="winner-card">
-                    <div className="winner-icon">💨</div>
-                    <h4>Highest Top Speed</h4>
-                    <div className="winner-detail">
-                      {(() => {
-                        const fastest = [...selectedCars].sort((a, b) => 
-                          parseInt(b.topSpeed) - parseInt(a.topSpeed)
-                        )[0];
-                        return (
-                          <>
-                            <div className="winner-name">{fastest.name}</div>
-                            <div className="winner-stat">{fastest.topSpeed} mph</div>
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             )}

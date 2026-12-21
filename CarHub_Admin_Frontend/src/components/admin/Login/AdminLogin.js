@@ -5,8 +5,8 @@ import { toast } from 'react-toastify';
 import { FaCar, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaShieldAlt, FaArrowRight } from 'react-icons/fa';
 
 const AdminLogin = () => {
-  const [email, setEmail] = useState('admin@autoshow.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -22,7 +22,7 @@ const AdminLogin = () => {
       toast.success('Welcome back! 🚗');
       navigate('/admin/dashboard');
     } catch (error) {
-      toast.error('Invalid email or password');
+      toast.error('Invalid username or password, or not a staff account');
     } finally {
       setLoading(false);
     }
@@ -53,14 +53,14 @@ const AdminLogin = () => {
         <form onSubmit={handleSubmit} className="login-form">
           {/* Email Field */}
           <div className="form-group">
-            <label>Email Address</label>
+            <label>Username</label>
             <div className="input-wrapper">
               <FaEnvelope className="input-icon" />
               <input
-                type="email"
+                type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Exampls: admin@autoshow.com"
+                placeholder="Username"
                 required
               />
             </div>

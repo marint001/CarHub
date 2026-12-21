@@ -1,48 +1,44 @@
 # CarHub Admin Frontend System Documentation
 
-Last updated: 2026-12-17 (frontend code inspected 2026-12-17; backend facts taken from `CarHub_backend/SYSTEM_DOCUMENTATION.md` and the code)
+Last updated: 2026-12-21 (code inspected and written 2026-12-17 to 2026-12-21; backend facts from `CarHub_backend/SYSTEM_DOCUMENTATION.md` and the code). Only login was confirmed in a browser; other features are covered by backend tests and a syntax parse (see section 13).
 
 ## 1. Purpose of this document
 
 Living technical guide for the CarHub admin dashboard and its integration with the Django backend. It describes the code as it exists. Planned behavior is labelled **Planned**; incomplete or unsafe behavior is labelled **Known issue**.
 
-Update it whenever a change affects: an API call or response shape, authentication, routing, a major page flow, environment configuration, or the status of a planned feature.
-
-`PROGRESS.md` is the phased task tracker. `CLAUDE.md` is the session summary. The backend's own documentation is `../CarHub_backend/SYSTEM_DOCUMENTATION.md`.
+Update it whenever a change affects an API call or response shape, authentication, routing, a major page flow, environment configuration, or the status of a planned feature. `PROGRESS.md` is the task tracker and manual test checklist. `CLAUDE.md` is the session summary. Backend docs: `../CarHub_backend/SYSTEM_DOCUMENTATION.md`.
 
 ## 2. Purpose of the admin frontend
 
-CarHub is a digital car dealership system. The customer site (`CarHub_Frontend`) is for browsing, configuring and ordering cars. This admin dashboard is for dealership staff: manage vehicles, see orders and deposits, change shop settings, and see summary numbers.
-
-Today staff do all of this through Django admin at `http://localhost:8000/admin/`. This dashboard is intended to become the friendlier staff interface for the parts that matter most, backed by new staff-only API endpoints.
+CarHub is a digital car dealership system. The customer site (`CarHub_Frontend`) is for browsing, configuring and ordering cars. This admin dashboard is the staff interface. The goal (set 2026-12-21) is to **replace Django admin** for daily work: manage catalogue and options, used cars, physical new-car units, orders and payments, settings, and see summary numbers. Django admin (`/admin/`) still exists as a fallback.
 
 ## 3. Repository structure
 
 ```text
 CarHub_Admin_Frontend/
-|-- public/
 |-- src/
-|   |-- index.js                      App entry
-|   |-- App.js                        Routes
-|   |-- context/AuthContext.js        Login state (currently simulated)
-|   |-- styles/admin.css              Main styles
+|   |-- App.js                         Routes
+|   |-- context/AuthContext.js         Real login (JWT) + staff check
+|   |-- styles/admin.css               Main styles (sidebar collapse and inline-table styles at the end)
 |   `-- components/
 |       |-- admin/
-|       |   |-- Layout/               Layout, Header, Sidebar
-|       |   |-- Login/AdminLogin.js
-|       |   |-- Dashboard/            Dashboard, StatsCard, ChartWidget, RecentActivity
-|       |   |-- Cars/                 CarList, CarFilters, CarTableRow, CarForm, CarDetail
-|       |   |-- Leads/                LeadList, LeadDetails, LeadStatusBadge
-|       |   |-- Notifications/        NotificationsPage
-|       |   |-- Reports/              Reports (1023 lines)
-|       |   |-- Settings/             AdminSettings
-|       |   `-- services/api.js       API layer (currently a mock)
-|       `-- common/                   ProtectedRoute, ConfirmDialog, LoadingSpinner, NotificationDropdown
-|-- CLAUDE.md
-|-- PROGRESS.md
-|-- SYSTEM_DOCUMENTATION.md           This document
-`-- package.json
+|       |   |-- Layout/                Layout, Header (sidebar toggle), Sidebar (grouped, icons, collapsible)
+|       |   |-- Login/AdminLogin.js    Username + password
+|       |   |-- Dashboard/             Live stats + 12-month chart
+|       |   |-- Cars/                  Used cars: list, form, detail (real data)
+|       |   |-- Orders/                OrderList, OrderDetail (status, payments, unit assignment)
+|       |   |-- Units/                 UnitList, UnitForm (physical new cars)
+|       |   |-- Data/                  DataList, DataForm, InlineTable (generic admin pages)
+|       |   |-- Settings/              AdminSettings (deposit % live; rest local)
+|       |   |-- Leads/, Notifications/, Reports/   Still mock data
+|       |   `-- services/              api.js (axios), usedCars.js, orders.js, units.js,
+|       |                              settings.js, dashboard.js, crud.js
+|       `-- common/                    ProtectedRoute, ConfirmDialog, LoadingSpinner, NotificationDropdown
+|-- .env                               REACT_APP_API_URL=http://localhost:8000 (not committed)
+|-- CLAUDE.md, PROGRESS.md, SYSTEM_DOCUMENTATION.md
 ```
+
+Backend files added for staff (in `../CarHub_backend/cars/`): `staff_views.py` (used cars, orders, units, payments, settings, dashboard), `staff_crud.py` (generic registry), `tests_crud.py` (9 tests). `accounts/views.py` has `staff_me`. `config/settings.py` has CORS.
 
 ## 4. Architecture
 
@@ -50,180 +46,126 @@ CarHub_Admin_Frontend/
 Staff browser
      |
 React admin SPA (localhost:3000)
-     |  HTTP/JSON + "Authorization: Bearer <access>"   (PLANNED; today: mock data)
+     |  JSON / FormData + "Authorization: Bearer <access>"   (services/api.js, one axios instance)
      v
-Django REST Framework API (localhost:8000/api/)
+Django REST Framework (localhost:8000/api/...)   all staff routes use IsAdminUser
      |
-Django ORM --- MySQL (database "carhub")
-     ^
-Django admin (/admin/) - used by staff today
+Django ORM --- MySQL/MariaDB ("carhub")
 ```
 
 ## 5. Technology stack
 
-- React 19, Create React App (`react-scripts` 5)
-- `react-router-dom` 7 (BrowserRouter)
-- `axios` (installed, not yet used)
-- `chart.js` + `react-chartjs-2` (dashboard and reports charts)
-- `react-toastify` (notifications), `react-icons` and `@heroicons/react`, `@headlessui/react`
-- Plain CSS (`styles/admin.css`, `index.css`, `App.css`)
+React 19 (CRA, `react-scripts` 5), `react-router-dom` 7, `axios`, `react-toastify`, `react-icons`, `chart.js` (some pages), plain CSS. Backend: Django, DRF, Simple JWT, `django-cors-headers`, `django-filter`.
 
-## 6. Routing
+## 6. Routing (`src/App.js`)
 
-Defined in `src/App.js`. Everything under `/admin` is wrapped in `ProtectedRoute`; unknown paths redirect to `/admin`.
+Everything under `/admin` is inside `ProtectedRoute`; unknown paths redirect to `/admin`.
 
-| Path | Component | Data today |
+| Path | Component | Data |
 |---|---|---|
-| `/admin/login` | `AdminLogin` | Mock login |
-| `/admin/dashboard` | `Dashboard` | Hard-coded stats and chart arrays |
-| `/admin/cars` | `CarList` | Sample array inside the component |
-| `/admin/cars/new` | `CarForm` | Local form state |
-| `/admin/cars/edit/:id` | `CarForm` | Fake fetch via `setTimeout` |
-| `/admin/cars/:id` | `CarDetail` | Mock |
-| `/admin/leads`, `/admin/leads/:id` | `LeadList`, `LeadDetails` | Sample array inside the component |
-| `/admin/reports` | `Reports` | Mock |
-| `/admin/notifications` | `NotificationsPage` | Mock |
-| `/admin/settings` | `AdminSettings` | Local state |
+| `/admin/login` | AdminLogin | Real |
+| `/admin/dashboard` | Dashboard | Real (`staff/dashboard/`) |
+| `/admin/cars`, `/new`, `/edit/:id`, `/:id` | CarList, CarForm, CarDetail | Real used cars |
+| `/admin/orders`, `/admin/orders/:id` | OrderList, OrderDetail | Real |
+| `/admin/units`, `/new`, `/:id` | UnitList, UnitForm | Real |
+| `/admin/data/:slug`, `/new`, `/:id` | DataList, DataForm (+InlineTable) | Real, generic |
+| `/admin/settings` | AdminSettings | Deposit % real; profile/password/notifications/theme local |
+| `/admin/leads`, `/leads/:id`, `/reports`, `/notifications` | Lead*, Reports, NotificationsPage | **Mock** |
 
-**Planned:** `/admin/orders`, `/admin/orders/:id`, and possibly a stock/units page.
+Sidebar: fixed links (Dashboard, Cars, Orders, Car Units, Leads, Reports, Settings) plus groups fetched from `GET /api/cars/staff/crud/` (Catalogue, Options library, Car model options, Accessories). A header button collapses it to icons only (state in `localStorage.sidebarCollapsed`).
 
 ## 7. Authentication
 
-### Current behavior (mock)
+- `AuthContext.login(username, password)`: `POST /api/token/`; stores `adminToken` (access) and `adminRefresh`; calls `GET /api/accounts/staff/me/` (403 for non-staff, then tokens are cleared); stores `adminUser` (id, name, username, email, role, avatar).
+- `services/api.js`: request interceptor adds `Authorization: Bearer`; on 401 (except token calls) it tries `/api/token/refresh/` once and retries, otherwise clears storage and goes to `/admin/login`.
+- Access token lifetime 60 minutes (backend setting).
+- **Known issue:** tokens in `localStorage` are readable by any script on the page.
 
-`AuthContext` exposes `user`, `login`, `logout`, `updateUser`, `loading`, `isAuthenticated`.
+## 8. Backend API used by the admin
 
-- `login(email, password)` accepts only `admin@autoshow.com` / `admin123` after a 1 second delay, then stores `adminToken` (`fake-jwt-token`) and `adminUser` in `localStorage`.
-- On load, a user is considered logged in if both keys exist.
-- `ProtectedRoute` shows a spinner while loading, redirects to `/admin/login` when not authenticated.
+All paths start with `/api/cars/staff/` and require a staff token unless noted. Lists are paginated `{count, next, previous, results}`. Money fields are Decimal strings.
 
-**Known issue:** credentials are hard-coded in the source; there is no real verification.
-
-### Backend authentication (what exists)
-
-- `POST /api/token/` with `{"username", "password"}` returns `{"access", "refresh"}` (Simple JWT). Access token lifetime 60 minutes. Header type `Bearer`.
-- `POST /api/token/refresh/` with `{"refresh"}` returns a new `access`.
-- DRF default authentication is JWT only; default permission is open, so each view sets its own.
-- `GET /api/accounts/me/` returns the customer profile and fails for users without one.
-
-### Planned design
-
-1. Login form sends `username` and `password` to `/api/token/`.
-2. Store `access` under `adminToken` and `refresh` under `adminRefreshToken`.
-3. Call a new staff identity endpoint (`IsAdminUser`) to get the user and confirm `is_staff`. Non-staff accounts are refused and tokens cleared.
-4. An axios interceptor adds the Bearer header; on 401 it refreshes once, then logs out.
-
-## 8. Backend API
-
-### Already available (customer-facing; see backend docs for details)
-
-| Method | Path | Auth | Notes |
-|---|---|---|---|
-| POST | `/api/token/`, `/api/token/refresh/` | Public | JWT |
-| POST | `/api/accounts/register/` | Public | Customer registration |
-| GET | `/api/accounts/me/` | JWT | Customer profile only |
-| GET | `/api/accounts/users/` | JWT | **Known issue (backend):** any logged-in user can list all users |
-| GET | `/api/cars/` | Public | New car models, paginated, filter/sort |
-| GET | `/api/cars/cars/<id>/` | Public | New car detail and options |
-| GET | `/api/cars/used-cars/`, `/api/cars/used-cars/<id>/` | Public | Only `status=available` |
-| GET | `/api/cars/accessories/`, `/<id>/` | Public | Accessories |
-| POST | `/api/cars/orders/place/` | JWT | Customer cart to order |
-
-Lists are paginated: `{count, next, previous, results}`, default page size 10, `page_size` up to 50. Money fields are Decimal strings.
-
-### Planned staff endpoints (to be built in the backend)
-
-All under `/api/` with `IsAdminUser`. Names are proposals; confirm when built and update this table.
-
-| Method | Path | Purpose | Phase |
-|---|---|---|---|
-| GET | `accounts/staff/me/` | Staff identity after login | 1 |
-| GET/POST | `staff/used-cars/` | List all statuses, create | 3 |
-| GET/PATCH/DELETE | `staff/used-cars/<id>/` | Detail, edit, remove | 3 |
-| GET | `staff/lookups/` | Cars, transmissions, colors for dropdowns | 3 |
-| GET | `staff/orders/`, `staff/orders/<id>/` | Orders with items and payments | 4 |
-| GET/PATCH | `staff/settings/` | `deposit_percent` | 5 |
-| GET | `staff/dashboard/` | Counts, revenue, monthly series | 6 |
-
-Leads, notifications and reports have no backend models yet (Phase 7).
-
-## 9. Backend data the admin cares about
-
-- `UsedCar`: `car` (FK to `Car`), `year`, `code` (auto, prefix `002`), `price`, `vip_price`, `cost` (internal), `mileage`, `condition` (excellent/good/fair/poor), `status` (available/reserved/sold), `vin` (17 chars, validated), `transmission`, `fuel_type`, `exterior_color`, `description`, images.
-- `CarUnit`: one physical new car (code prefix `004`), `status` available/reserved/sold/on_order, `source` lot/factory, plus chosen options and features.
-- `Order`: `customer`, `status` (pending_deposit, reserved, ready_for_pickup, completed, cancelled_by_customer, cancelled_by_shop), `total_price`, `deposit_percent`, `deposit_amount`. **Planned (backend):** `expired`.
-- `OrderItem`: one car per row, frozen `price`, optional assigned `unit`.
-- `Payment`: `kind` (deposit/final/refund), `method` (cash/qr_code/card), `amount`.
-- `SiteSettings`: single row, `deposit_percent`.
-
-Rules to respect in the UI: never show or send `cost` to non-staff; money is Decimal (display with 2 decimals, never do float math on prices); sold records are never deleted (prefer "mark sold" over delete); a used car is quantity one.
-
-## 10. Frontend-to-backend field mapping (Cars)
-
-| Admin form field | Backend field | Note |
+| Method | Path | Purpose |
 |---|---|---|
-| `make` | `car.brand.name` | Select from lookups, not free text |
-| `model` | `car.name` | Same |
-| `year` | `year` | |
-| `price` | `price` | Decimal string |
-| `mileage` | `mileage` | |
-| `fuelType` ('Petrol') | `fuel_type` | Check the backend `FuelType` choices; map labels |
-| `transmission` ('Automatic') | `transmission` (FK id) | Select from lookups |
-| `status` ('Available') | `status` ('available') | Lowercase |
-| `description` | `description` | |
-| `images` | `UsedCarImage` rows | Upload with `FormData` |
-| (missing) | `vin`, `condition`, `exterior_color`, `cost`, `vip_price` | Add to the form |
+| GET | `/api/accounts/staff/me/` | Staff identity |
+| GET/POST/PATCH/DELETE | `used-cars/`, `used-cars/<id>/` | Used cars, images via multipart `uploaded_images`; `?status=`, `?search=` |
+| DELETE | `used-cars/<id>/images/<image_id>/` | Remove one image |
+| GET | `used-car-options/` | Dropdown data for the used-car form |
+| GET | `orders/`, `orders/<id>/` | Orders with items, options, payments, `paid` total; `?status=`, `?search=` |
+| PATCH | `orders/<id>/` | Only `status` can change |
+| GET | `orders/statuses/` | Status choices |
+| POST | `orders/<id>/payments/` | `{kind, method, amount}` |
+| DELETE | `payments/<id>/` | Delete a payment record |
+| GET | `order-items/<id>/suggestions/` | Available units, exact config matches first |
+| PATCH | `order-items/<id>/unit/` | `{unit: id|null}`; rules below |
+| GET/PATCH | `settings/` | `deposit_percent` (0 to 100) |
+| GET | `dashboard/` | Counts, revenue, 12-month series |
+| GET/POST/PATCH/DELETE | `units/`, `units/<id>/` | Car units; `?status=`, `?source=`, `?car_model=`, `?search=` |
+| GET | `unit-choices/`, `unit-options/?car_model=<id>` | Dropdown data for the unit form |
+| GET | `crud/` | Registry: `[{slug, label, group}]` |
+| GET | `crud/<slug>/meta/` | Field definitions and list columns |
+| GET/POST/PATCH/DELETE | `crud/<slug>/`, `crud/<slug>/<id>/` | Generic CRUD; `?search=`, `?<field>=<value>` exact filter, `?ordering=`, `?page_size=` (max 1000) |
 
-## 11. Local development
+Business rules enforced by the staff API:
+- Units: options must belong to the unit's car model; features must belong to the model; at most one feature per configurable category; car model cannot change after creation; on create, standard and only-choice free features are pre-selected (`cars/auto_select.py`); deleting a unit assigned to an order returns 400.
+- Assigning a unit to an order item: same car model, not sold, not held by another item. An `available` unit becomes `reserved`; removing it (or replacing it) releases a `reserved` unit back to `available` if no other item holds it. **New behavior, not in Django admin; confirm with the product owner.**
+- Payments: kind in deposit/final/refund, method in cash/qr_code/card, amount > 0. `paid` = deposits + finals - refunds.
+- Generic CRUD: runs the model's `clean()`; PROTECT/RESTRICT deletes return `{"detail": "Cannot delete: it is used by ..."}` with 400; CASCADE deletes silently remove children.
+- Dashboard revenue = deposit + final payments - refunds; "Completed Sales" = orders with status `completed`; the chart counts completed orders and payments by month for the last 12 months.
 
-Backend (PowerShell, from repo root):
+Generic registry (`cars/staff_crud.py`, `RESOURCES`): brands, cars, car-models, engines, transmissions, brakes, exhausts, colors, feature-categories, features, wheel-designs, wheel-sizes, tyres, tyre-sizes, wheel-packages, model-engines, model-transmissions, model-brakes, model-exhausts, model-wheel-packages, model-colors, model-features, model-specs, model-images, accessories, accessory-images, accessory-compatibility. Read-only fields: `code` (auto-generated), timestamps.
+
+## 9. Frontend behaviour worth knowing
+
+- Used cars: `services/usedCars.js` converts backend records to the UI shape (status capitalised, `fuel_type` labelled, first image or placeholder). The form sends `FormData`; VIN must be 17 uppercase characters without I, O, Q.
+- Generic pages: `DataList` shows columns from `meta.columns`; FK cells use the `<field>_label` the API adds; `DataForm` draws inputs from `meta.fields` (text, textarea, integer, decimal, boolean, select, fk, image; read-only fields shown on edit). Query-string values (e.g. `?car_model=3`) prefill the new-record form and filter the list.
+- Inlines: `INLINES` (top of `Data/DataForm.js`) maps a parent slug to child tables; `InlineTable` loads children with `?<parentField>=<id>`, edits each row independently (per-row Save and Delete), and forces the parent id on save. Creating a record that has inlines redirects to its edit page.
+- Units: custom pages because options depend on the car model and features are grouped by category (configurable category = one dropdown; standard equipment = checkboxes).
+
+## 10. Local development
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+# backend (repo root)
+.\venv\Scripts\Activate.ps1      # or .venv, whichever exists
 Set-Location CarHub_backend
 python manage.py migrate
-python manage.py createsuperuser
+python manage.py createsuperuser  # superusers are staff
 python manage.py runserver
-```
 
-Frontend:
-
-```powershell
+# frontend
 Set-Location CarHub_Admin_Frontend
 npm install
-npm start
+npm start                         # restart after editing .env
 ```
 
-Planned `.env` in `CarHub_Admin_Frontend` (do not commit):
+`.env`: `REACT_APP_API_URL=http://localhost:8000` (host only; call sites include `/api/...`).
 
-```text
-REACT_APP_API_URL=http://localhost:8000/api
-```
+## 11. Order lifecycle status
 
-Restart `npm start` after editing `.env`.
+Built: staff can view orders, change status by hand, record and delete payments, assign or remove units. **Not built (backend):** pay-deposit function that assigns or creates units under row locks, deposit hook on staff-added payments, `expired` status and one-week expiry, final payment -> completed with unit sold, cancel with refund, similar-unit suggestions beyond "same model". Until then these are manual steps.
 
 ## 12. Known issues and risks
 
-- Whole app runs on mock data; the mock API points at `localhost:5000`.
-- Hard-coded credentials in `api.js` and `AuthContext.js`.
-- Backend has no CORS configuration; browser calls from port 3000 fail until added.
-- Backend has no staff endpoints; the order lifecycle (pay deposit, final payment, cancel, expiry) is not built yet, so order management is read-only at first.
-- Leads, notifications, reports and several dashboard widgets (visitors, test drives, response time) have no data source.
-- `src/App.test.js` is the default CRA test and does not match the app.
-- `.gitignore` ignores `.env.local` variants but not plain `.env`.
-- Tokens in `localStorage` are readable by any script on the page; acceptable for the assignment, note it in the report.
+- Leads, notifications, reports and `RecentActivity.js` have no backend; they are mock.
+- Customers and staff users/permissions are not in the admin yet.
+- Generic delete cascades to children; only PROTECT relations are refused.
+- FK dropdowns on generic pages load up to 1000 options; lists show 20 per page.
+- Used-car list loads only the first 50 rows and filters in the browser; Make filter is hard-coded.
+- `src/App.test.js` is the default CRA test and fails.
+- `package-lock.json` is modified (npm); review before committing.
+- Backend (separate, not mine): `GET /api/accounts/users/` lets any logged-in user list all users.
 
 ## 13. Testing status
 
-No meaningful automated tests. Verify each phase manually using the **Check** in `PROGRESS.md` (browser, Network tab, Postman). Good candidates for a few tests if time allows: `ProtectedRoute` redirects when logged out; login stores the token; the status-label mapping helper.
+- Backend: `cd CarHub_backend; python manage.py test cars.tests_crud` runs 9 tests on a throwaway test database (staff-only access, brand create/update/delete, protected delete, FK filter and labels, child rows filtered by parent, unit create/validation/lock, unit assign/release, payments, suggestions). All pass as of 2026-12-21.
+- Frontend: no automated tests. New files were parsed with Babel; a full build was not run in the Claude session. Use the manual checklist in `PROGRESS.md`.
+- Browser-confirmed: login only.
 
 ## 14. Contributor working rules
 
 - Read this file, `PROGRESS.md` and the backend docs before changing a subsystem.
-- One phase at a time; finish its Check before moving on.
-- All HTTP calls go through the single axios instance in `services/api.js`; no `fetch`/axios scattered in components.
-- Keep API field-name translation in one place (the service layer), not spread across components.
-- Do not hard-code URLs or credentials.
-- Never display `cost` or other internal fields to customers; this is a staff app but keep the habit.
-- Use Decimal strings for money from the backend; format only for display.
-- Update this file's API tables and `PROGRESS.md` when behavior changes.
+- All HTTP calls go through `services/api.js`; keep field-name translation in the service layer.
+- New generic admin page: add one entry to `RESOURCES` and an icon in `Sidebar.js`; add inlines in `INLINES` if needed. Only write a custom page when business rules need it (as for units).
+- Do not hard-code URLs or credentials; do not write passwords in docs.
+- Money is a Decimal string; format only for display. Never show `cost` to customers.
+- Update the API table and `PROGRESS.md` when behavior changes.

@@ -2,10 +2,15 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import api, { errorMessage } from '../services/api';
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
-  const { cartItems, cartTotal, clearCart } = useCart();
+  const { cartItems, serverItems, serverTotal, refreshCart } = useCart();
+  const { isAuthenticated } = useAuth();
+  const [orderError, setOrderError] = useState('');
+  const [orderResult, setOrderResult] = useState(null);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [orderNumber, setOrderNumber] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,7 +27,7 @@ const CheckoutPage = () => {
     zipCode: '',
     country: 'Cambodia',
     deliveryMethod: 'delivery',
-    paymentMethod: 'card',
+    paymentMethod: 'cod',
     cardNumber: '',
     cardExpiry: '',
     cardCvv: '',
@@ -31,10 +36,11 @@ const CheckoutPage = () => {
 
   const [errors, setErrors] = useState({});
 
-  const subtotal = cartTotal;
-  const tax = subtotal * 0.1;
-  const deliveryFee = formData.deliveryMethod === 'delivery' ? 50 : 0;
-  const total = subtotal + tax + deliveryFee;
+  // the order total is what the backend calculates from the new cars in the cart
+  const subtotal = serverTotal;
+  const tax = 0;
+  const deliveryFee = 0;
+  const total = subtotal;
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -65,38 +71,38 @@ const CheckoutPage = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     if (!validateForm()) return;
-    
-    setLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      // Save order to history
-      const getItemPrice = (item) => {
-        if (item.isCustomized && item.finalPrice) return item.finalPrice;
-        if (typeof item.price === 'string') return parseFloat(item.price.replace(/[^0-9.-]+/g, '')) || 0;
-        return item.price || 0;
-      };
+    if (!isAuthenticated) {
+      window.dispatchEvent(new Event('carhub:login'));
+      return;
+    }
+    if (serverItems.length === 0) {
+      setOrderError('Only new cars can be ordered online. Your cart has no new cars.');
+      return;
+    }
 
+    setLoading(true);
+    setOrderError('');
+    try {
+      const { data } = await api.post('/api/cars/orders/place/');
       const orderData = {
-        id: 'ORD' + Date.now() + Math.floor(Math.random() * 1000),
+        id: String(data.order_id),
         date: new Date().toISOString().split('T')[0],
         time: new Date().toLocaleTimeString(),
-        status: 'processing',
-        deliveryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        total: total,
+        status: data.status || 'pending',
+        total: Number(data.total_price),
+        deposit: Number(data.deposit_amount),
         paymentMethod: formData.paymentMethod,
         deliveryMethod: formData.deliveryMethod,
-        items: cartItems.map(item => ({
+        items: serverItems.map(item => ({
           id: item.id,
           name: item.name,
-          type: item.isAccessory ? 'accessory' : 'car',
+          type: 'car',
           brand: item.brand,
           price: getItemPrice(item),
           quantity: item.quantity,
-          image: item.image,
-          icon: item.icon
+          image: item.image
         })),
         shippingAddress: {
           firstName: formData.firstName,
@@ -108,17 +114,20 @@ const CheckoutPage = () => {
           country: formData.country
         }
       };
-
+      // the backend has no "my orders" endpoint yet, so keep a copy for the My Purchases page
       const existingOrders = JSON.parse(localStorage.getItem('orderHistory') || '[]');
       existingOrders.unshift(orderData);
       localStorage.setItem('orderHistory', JSON.stringify(existingOrders));
 
-      const newOrderNumber = 'ORD' + Date.now() + Math.floor(Math.random() * 1000);
-      setOrderNumber(newOrderNumber);
+      setOrderNumber('#' + data.order_id);
+      setOrderResult(data);
       setOrderPlaced(true);
-      clearCart();
+      await refreshCart(); // backend emptied the real cart
+    } catch (err) {
+      setOrderError(errorMessage(err, 'Could not place the order'));
+    } finally {
       setLoading(false);
-    }, 1500);
+    }
   };
 
   const getItemPrice = (item) => {
@@ -163,6 +172,14 @@ const CheckoutPage = () => {
               <span>Order Number:</span>
               <strong>{orderNumber}</strong>
             </div>
+            {orderResult && (
+              <div className="order-details-summary">
+                <h3>Your order</h3>
+                <p>Total: <strong>${Number(orderResult.total_price).toLocaleString()}</strong></p>
+                <p>Deposit to pay ({orderResult.deposit_percent}%): <strong>${Number(orderResult.deposit_amount).toLocaleString()}</strong></p>
+                <p>Status: <strong>{orderResult.status}</strong>. Online payment is not available yet; we will contact you about the deposit.</p>
+              </div>
+            )}
             <div className="order-details-summary">
               <h3>Order Summary</h3>
               <p>We've sent a confirmation email to <strong>{formData.email}</strong></p>
@@ -372,7 +389,7 @@ const CheckoutPage = () => {
           <div className="order-summary-single">
             <h2>Order Summary</h2>
             <div className="summary-items">
-              {cartItems.map((item) => (
+              {serverItems.map((item) => (
                 <div key={item.id} className="summary-item">
                   {item.icon ? (
                     <div className="summary-icon">{item.icon}</div>
@@ -395,11 +412,12 @@ const CheckoutPage = () => {
 
             <div className="summary-totals">
               <div className="summary-row"><span>Subtotal</span><span>${subtotal.toLocaleString()}</span></div>
-              <div className="summary-row"><span>Tax (10%)</span><span>${tax.toLocaleString()}</span></div>
               {deliveryFee > 0 && <div className="summary-row"><span>Delivery Fee</span><span>${deliveryFee.toLocaleString()}</span></div>}
               <div className="summary-row total"><span>Total</span><span>${total.toLocaleString()}</span></div>
             </div>
 
+            {orderError && <div style={{ color: '#e63946', margin: '10px 0', fontSize: 14 }}>{orderError}</div>}
+            {!isAuthenticated && <div style={{ color: '#888', margin: '10px 0', fontSize: 13 }}>Please sign in to place your order.</div>}
             <button 
               className="place-order-btn-single" 
               onClick={handlePlaceOrder}

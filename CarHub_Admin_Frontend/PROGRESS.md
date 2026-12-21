@@ -1,76 +1,56 @@
 # CarHub Admin Frontend Progress Tracker
 
-Last updated: 2026-12-17
+Last updated: 2026-12-21
 
-Legend: [x] done and verified · [~] partially done / has known issues · [ ] not started
+Legend: [x] done · [~] done with known gaps · [ ] not started
 
-Each phase ends with a **Check**: a concrete thing to see in the browser, Network tab or Postman. Do not start the next phase until the check passes.
+Nothing below has been click-tested in a browser by Claude except where stated. Backend behaviour is covered by 9 automated tests in `CarHub_backend/cars/tests_crud.py` (`python manage.py test cars.tests_crud`). Frontend files were syntax-checked with Babel only (`npm run build` was blocked in the Claude session, so run `npm start` and watch for compile errors).
 
-## Phase 0. Run both apps (start here)
-- [ ] Backend runs: from repo root `.\.venv\Scripts\Activate.ps1`, then `cd CarHub_backend`, `python manage.py runserver`. MySQL must be running.
-- [ ] A staff user exists: `python manage.py createsuperuser` (superusers are `is_staff=True`). Note the username.
-- [ ] Admin frontend runs: `cd CarHub_Admin_Frontend`, `npm install`, `npm start` (port 3000).
-- [ ] Get a token in Postman: `POST http://localhost:8000/api/token/` with JSON `{"username": "...", "password": "..."}` returns `access` and `refresh`.
-- **Check:** token request works in Postman, and the admin login page opens at `/admin/login` using the old mock login (`admin@autoshow.com` / `admin123`).
+## Original integration plan (steps 0 to 6) - code written
 
-## Phase 1. Backend groundwork (small, in `CarHub_backend`)
-- [ ] CORS: add `'corsheaders'` to `INSTALLED_APPS`, `'corsheaders.middleware.CorsMiddleware'` at the top of `MIDDLEWARE`, and `CORS_ALLOWED_ORIGINS = ['http://localhost:3000']` in `config/settings.py`. (Package is already installed; add it to the requirements file too.)
-- [ ] Staff permission: use DRF `IsAdminUser` on every staff endpoint. Customers must get 403.
-- [ ] Staff identity endpoint (e.g. `GET /api/accounts/staff/me/`, `IsAdminUser`) returning `id`, `username`, `email`, `first_name`, `last_name`, `is_superuser`. Reason: `/api/token/` returns no user info and `/api/accounts/me/` crashes for staff without a customer profile.
-- **Check:** in the browser console on `localhost:3000`, `fetch('http://localhost:8000/api/cars/')` returns data (no CORS error). Staff endpoint returns 200 with a staff token and 403 with a customer token.
+- [x] 0. Run both apps. Staff user `roeun` exists.
+- [x] 1. Backend groundwork: CORS (`CORS_ALLOWED_ORIGINS = ['http://localhost:3000']`), `GET /api/accounts/staff/me/` (`IsAdminUser`). Verified by the user (login works).
+- [x] 2. Axios client with Bearer header and one-shot refresh (`services/api.js`), real login in `AuthContext` (username + password, staff only), `.env` with `REACT_APP_API_URL=http://localhost:8000`. Verified by the user.
+- [~] 3. Used cars: staff CRUD with images (`/api/cars/staff/used-cars/`), Cars list/form/detail on real data. Gaps: first 50 only, filters run in the browser, Make filter is a hard-coded list, detail page shows `-` for engine/horsepower.
+- [~] 4. Orders: list, detail, status change. See "Orders" below for payments and units. Gap: status change does not touch units, refunds or payments.
+- [x] 5. Settings: `deposit_percent` card (`/api/cars/staff/settings/`). Profile, password, notifications and theme cards are still local-only.
+- [x] 6. Dashboard: `/api/cars/staff/dashboard/` (used cars, orders by status, revenue, units, 12-month series). Fake visitors/test-drive/response-time widgets removed. `RecentActivity.js` is still mock and unused.
+- [ ] 7. Leads, Notifications, Reports: no backend models. Still mock data. Decision pending: leave and label as sample data.
 
-## Phase 2. API client and real login
-- [ ] `.env` in `CarHub_Admin_Frontend` with `REACT_APP_API_URL=http://localhost:8000/api`, and `.env` added to `.gitignore` (only `.env.local` variants are ignored today).
-- [ ] Replace the mock in `src/components/admin/services/api.js` with an axios instance: `baseURL` from the env var, request interceptor adds `Authorization: Bearer <adminToken>`, response interceptor on 401 tries `/token/refresh/` once, otherwise logs out.
-- [ ] `AuthContext.login(username, password)`: `POST /token/`, store `access` as `adminToken` and `refresh`, call the staff identity endpoint, store the user. Reject non-staff.
-- [ ] `AdminLogin.js`: field becomes username; show backend error message on failure.
-- [ ] Logout clears both tokens.
-- **Check:** wrong password shows an error toast; right password reaches the dashboard; Network tab shows `/api/token/` then the staff endpoint; refreshing the page keeps you logged in; a customer account is refused.
+## Full Django-admin replacement (started 2026-12-21)
 
-## Phase 3. Cars page on real data (`UsedCar`)
-- [ ] Backend: staff endpoints for used cars (list including reserved/sold, create, update, delete or mark sold). Public `used-cars/` only returns `available`, so staff need their own. Never expose via the public serializer: `cost` is internal.
-- [ ] Backend: lists of `Car` (brand + model family), `Transmission`, `Color` for the form dropdowns.
-- [ ] Frontend `CarList.js`: load from API, handle `{count, results}` pagination, map field names (`make`/`model` -> `car.brand`/`car.name`, status casing).
-- [ ] Frontend `CarFilters.js`: send filters as query params instead of filtering in memory.
-- [ ] Frontend `CarForm.js`: create and edit; validate VIN (17 chars, uppercase, no I/O/Q); image upload with `FormData`.
-- [ ] Frontend `CarDetail.js` and `CarTableRow.js`: real data, confirm dialog before delete.
-- **Check:** create a used car in the admin UI, see it in Django admin and in `GET /api/cars/used-cars/`; edit it; mark it sold and it disappears from the public list.
+- [x] Generic engine: `cars/staff_crud.py` has one registry (`RESOURCES`); each entry gets a staff-only CRUD API plus a `meta/` description. Frontend `Data/DataList.js` and `Data/DataForm.js` draw any resource from that description. Add a model = add one registry line (and an icon in `Sidebar.js`).
+- [x] 27 resources registered: Brands, Cars, Car Models, Engines, Transmissions, Brakes, Exhausts, Colors, Feature categories, Features, Wheel designs/sizes, Tyres, Tyre sizes, Wheel packages, the nine "Model ..." option tables, Accessories, accessory images, accessory compatibility.
+- [x] Inlines (`Data/InlineTable.js`, config at top of `DataForm.js`): Car Model edit page shows editable tables for colors, engines, transmissions, brakes, exhausts, wheel packages, features, specifications, images. Accessories, Feature categories and Brands also have inlines.
+- [x] Car Units: custom pages (`Units/UnitList.js`, `Units/UnitForm.js`) and API (`/api/cars/staff/units/`). Keeps the Django-admin rules: options must belong to the car model, one feature per configurable category, standard and only-choice features pre-selected on create, car model locked after creation, delete refused when assigned to an order.
+- [x] Orders: record and delete payments (deposit/final/refund; cash/qr_code/card); assign an in-stock unit to an order item with exact-match suggestions first. Assigning an available unit sets it `reserved`; removing it sets it back to `available` if nothing else holds it. This is new behaviour (Django admin never did it), see "Decisions to confirm".
+- [x] Sidebar: grouped sections, icons for every link, collapse to icons only (header button, remembered in localStorage), footer no longer overlaps the menu.
+- [ ] Customers (`CustomerProfile` + `User`) and staff users/permissions pages. Passwords need special handling.
+- [ ] Order lifecycle logic (backend, not UI): pay deposit (assign or create units, `select_for_update`), unpaid expiry (`expired` status), final payment -> completed and unit sold, cancel + refund. Until then, staff-added deposit payments do NOT assign or create units, and status changes are manual.
+- [ ] Used cars and CarUnit still use their own pages, not the generic ones, by design (rules / images).
 
-## Phase 4. Orders
-- [ ] Backend: staff `GET orders/` (filter by status, customer) and `GET orders/<id>/` with items, payments, assigned unit.
-- [ ] Backend (depends on backend "Next" list): record cash deposit, mark final payment, cancel by shop. These need the backend pay-deposit and cancel logic first. Show orders read-only until then.
-- [ ] Frontend: Orders list and detail pages, a Sidebar link, and a route in `App.js` (these do not exist yet).
-- **Check:** an order placed through the customer API (`POST /api/cars/orders/place/`) appears in the admin list with correct totals and deposit.
+## Decisions to confirm
+- Assign sets unit `reserved` / remove releases it (see above). Say if you want it manual.
+- Cars page = used cars only; new cars live under Catalogue, Car Models and Car Units.
+- Leads/Notifications/Reports stay mock.
 
-## Phase 5. Settings
-- [ ] Backend: staff `GET/PATCH` for `SiteSettings.deposit_percent` (single row, pk 1).
-- [ ] Frontend `AdminSettings.js`: the deposit percentage field saves to the backend. Other settings (theme, profile) stay local.
-- **Check:** change the percentage in the UI, place a new order, and its `deposit_percent` uses the new value.
+## Known issues
+- [~] Delete on generic pages cascades to children (Django behaviour); only PROTECT relations are refused. The confirm dialog says so.
+- [~] `calculate_configuration` and CarUnit API writes: staff API now validates, but the customer cart still has open items listed in `../CarHub_backend/CLAUDE.md`.
+- [~] Lists on generic pages page at 20 rows; FK dropdowns load up to 1000 options (fine for now, will need search if data grows).
+- [~] Generic forms do not enforce rules that live only in Django admin forms (none known beyond CarUnit, which has its own page).
+- [~] `src/App.test.js` is the default CRA test and fails.
+- [~] `package-lock.json` shows as modified (npm touched it); review before committing.
+- [~] Old docs/plan said `REACT_APP_API_URL` ends in `/api`; it is now the bare host `http://localhost:8000` and call sites include `/api/...`.
+- [~] Tokens in `localStorage` (`adminToken`, `adminRefresh`, `adminUser`); acceptable for the assignment, mention in the report.
 
-## Phase 6. Dashboard
-- [ ] Backend: one staff endpoint returning counts and totals (cars, orders by status, revenue from completed orders, monthly series).
-- [ ] Frontend `Dashboard.js`, `StatsCard.js`, `ChartWidget.js`: replace `stats` and chart arrays with API data; drop or label fake footer stats (visitors, test drives, response time) that no backend data supports.
-- **Check:** numbers match what you count in Django admin.
-
-## Phase 7. Pages with no backend (decide, then do or label)
-- [ ] Leads (`Leads/*`): needs a lead/inquiry model. Option: reuse a test-drive booking model if the customer site gets one. Otherwise keep mock and add a visible "demo data" note.
-- [ ] Notifications (`NotificationsPage.js`, `common/NotificationDropdown.js`): could derive from new orders; otherwise keep mock.
-- [ ] Reports (`Reports/Reports.js`, 1023 lines): could build from order data after Phase 6; otherwise keep mock.
-
-## Cross-cutting
-- [ ] Central error handling: toast on network failure and 403.
-- [ ] Loading and empty states on every list.
-- [ ] Remove dead mock data once each page is live.
-- [ ] Update SYSTEM_DOCUMENTATION.md after each phase.
-- [ ] Final: remove hard-coded credentials, test a production build (`npm run build`), write the demo walkthrough for the assignment.
-
-## Known issues (existing code)
-- [~] `api.js` mock points at `localhost:5000`, a port nothing listens on.
-- [~] Mock credentials `admin@autoshow.com` / `admin123` and fake token are hard-coded in both `api.js` and `AuthContext.js`.
-- [~] Sidebar/routes cover Dashboard, Cars, Leads, Reports, Notifications, Settings only; no Orders or Stock pages yet.
-- [~] `src/App.test.js` is the default CRA test and will fail until it is updated.
-- [~] CarForm fields (`make`, `model`, `mileage`, `fuelType`) do not match backend field names.
-
-## Done
-- [x] Admin UI shell: layout, sidebar, header, routing with `ProtectedRoute`, toasts, charts, and all pages built against mock data (before 2026-12-17).
-- [x] 2026-12-17: documentation created (CLAUDE.md, PROGRESS.md, SYSTEM_DOCUMENTATION.md) and integration gap analysis done.
+## Manual test checklist (do this first)
+1. Backend: `python manage.py runserver`; frontend: `npm start` (restart after `.env` edits).
+2. Log in as a staff user. Customer accounts must be refused.
+3. Cars: add a used car (17-char uppercase VIN, one image), edit, delete.
+4. Orders: open an order, change status, record a cash payment, assign a unit, delete the payment.
+5. Settings: change deposit %, reload, set it back.
+6. Dashboard: numbers match Django admin.
+7. Data pages: add an engine, then a Car Model, then fill its inline tables; delete a color used by a used car and see the refusal message.
+8. Car Units: create, edit options/features, try two features from one configurable category (must be refused).
+9. Sidebar: collapse, click icons, reload.

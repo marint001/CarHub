@@ -12,7 +12,7 @@ const HeroSlider = () => {
       description: "Discover our collection of world-class luxury vehicles that set new standards in performance, comfort, and innovation.",
       cta: "Explore Collection",
       ctaLink: "#catalog",
-      image: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=1600",
+      image: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=1200&q=70&auto=format",
       gradient: "linear-gradient(135deg, rgba(0,0,0,0.8), rgba(0,0,0,0.4))"
     },
     {
@@ -21,7 +21,7 @@ const HeroSlider = () => {
       description: "Embrace sustainable luxury with our range of high-performance electric vehicles that deliver instant torque and zero emissions.",
       cta: "Discover EVs",
       ctaLink: "#catalog",
-      image: "https://images.unsplash.com/photo-1617788138017-80ad40651399?w=1600",
+      image: "https://images.unsplash.com/photo-1617788138017-80ad40651399?w=1200&q=70&auto=format",
       gradient: "linear-gradient(135deg, rgba(0,0,0,0.7), rgba(0,0,0,0.5))"
     },
     {
@@ -30,7 +30,7 @@ const HeroSlider = () => {
       description: "Explore our curated collection of classic and pre-owned vehicles that combine vintage charm with modern reliability.",
       cta: "View Classics",
       ctaLink: "#carpark",
-      image: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=1600",
+      image: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=1200&q=70&auto=format",
       gradient: "linear-gradient(135deg, rgba(0,0,0,0.75), rgba(0,0,0,0.45))"
     },
     {
@@ -39,7 +39,7 @@ const HeroSlider = () => {
       description: "All our vehicles undergo rigorous 120-point inspection and come with comprehensive warranty coverage for peace of mind.",
       cta: "Learn More",
       ctaLink: "#features",
-      image: "https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=1600",
+      image: "https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=1200&q=70&auto=format",
       gradient: "linear-gradient(135deg, rgba(0,0,0,0.7), rgba(0,0,0,0.5))"
     }
   ];

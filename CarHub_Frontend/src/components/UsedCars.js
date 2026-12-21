@@ -13,7 +13,7 @@ const UsedCars = ({ cars }) => {
   const [selectedDecade, setSelectedDecade] = useState('all');
   const { addToCart } = useCart();
 
-  const usedCars = cars.filter(car => car.year < 2020);
+  const usedCars = cars;
   
   const decades = ['all', ...new Set(usedCars.map(car => {
     const decade = Math.floor(car.year / 10) * 10;
@@ -37,7 +37,7 @@ const UsedCars = ({ cars }) => {
   });
 
   const handleViewDetails = (car) => {
-    navigate(`/car/${car.id}`);
+    navigate(`/used-car/${car.id}`);
   };
 
   const handleAddToCart = (e, car) => {
@@ -142,7 +142,7 @@ const UsedCars = ({ cars }) => {
                   onClick={() => handleViewDetails(car)}
                 >
                   <div className="card-image">
-                    <img src={car.image} alt={car.name} />
+                    <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
                     <div className="card-badge used">PRE-OWNED</div>
                     <div className="card-year">{car.year}</div>
                   </div>
@@ -174,7 +174,7 @@ const UsedCars = ({ cars }) => {
                   whileHover={{ x: 8 }}
                   onClick={() => handleViewDetails(car)}
                 >
-                  <img src={car.image} alt={car.name} />
+                  <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
                   <div className="list-info">
                     <h4>{car.name}</h4>
                     <p>{car.brand} • {car.year}</p>

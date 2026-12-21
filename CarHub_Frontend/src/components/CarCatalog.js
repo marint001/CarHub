@@ -20,7 +20,7 @@ const CarCatalog = ({ cars }) => {
   });
 
   const handleViewDetails = (car) => {
-    navigate(`/car/${car.id}`);
+    navigate(car.kind === 'used' ? `/used-car/${car.id}` : `/car/${car.id}`);
   };
 
   return (
@@ -78,7 +78,7 @@ const CarCatalog = ({ cars }) => {
                   onClick={() => handleViewDetails(car)}
                 >
                   <div className="card-image">
-                    <img src={car.image} alt={car.name} />
+                    <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
                   </div>
                   <div className="card-content">
                     <h3>{car.name}</h3>
@@ -102,7 +102,7 @@ const CarCatalog = ({ cars }) => {
                   whileHover={{ x: 8 }}
                   onClick={() => handleViewDetails(car)}
                 >
-                  <img src={car.image} alt={car.name} />
+                  <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
                   <div className="list-info">
                     <h4>{car.name}</h4>
                     <p>{car.brand} • {car.year}</p>

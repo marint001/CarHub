@@ -15,11 +15,18 @@ const Navbar = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY);
+      setScrolled(window.scrollY > 50);
     };
-    window.addEventListener('scroll', handleScroll);
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, );
+  }, []);
+
+  useEffect(() => {
+    const open = () => setShowAuthModal(true);
+    window.addEventListener('carhub:login', open);
+    return () => window.removeEventListener('carhub:login', open);
+  }, []);
 
   const toggleMenu = () => setIsOpen(!isOpen);
   

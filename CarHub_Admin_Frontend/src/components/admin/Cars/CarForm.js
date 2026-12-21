@@ -11,6 +11,7 @@ import {
   FaTrash,
   FaInfoCircle
 } from 'react-icons/fa';
+import { getOptions, getUsedCar, saveUsedCar, deleteUsedCarImage } from '../services/usedCars';
 
 const CarForm = () => {
   const { id } = useParams();
@@ -18,44 +19,52 @@ const CarForm = () => {
   const isEditing = !!id;
 
   const [formData, setFormData] = useState({
-    make: '',
-    model: '',
+    car: '',
     year: new Date().getFullYear(),
     price: '',
+    cost: '',
+    vip_price: '',
     mileage: '',
-    fuelType: 'Petrol',
-    transmission: 'Automatic',
-    status: 'Available',
+    condition: 'good',
+    fuel_type: 'petrol',
+    transmission: '',
+    exterior_color: '',
+    vin: '',
+    status: 'available',
     description: '',
-    images: []
   });
+  const [options, setOptions] = useState({ cars: [], transmissions: [], colors: [], fuel_types: [], conditions: [], statuses: [] });
+  const [existingImages, setExistingImages] = useState([]); // images already on the server
+  const [newFiles, setNewFiles] = useState([]);              // files picked in this session
+  const [newPreviews, setNewPreviews] = useState([]);
 
   const [loading, setLoading] = useState(false);
-  const [imagePreview, setImagePreview] = useState([]);
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
+    getOptions().then((o) => {
+      setOptions(o);
+      if (!isEditing) {
+        setFormData((f) => ({
+          ...f,
+          transmission: o.transmissions[0]?.id ?? '',
+          exterior_color: o.colors[0]?.id ?? '',
+        }));
+      }
+    }).catch(() => toast.error('Failed to load form options'));
+
     if (isEditing) {
-      // Simulate fetching car data for edit
-      setTimeout(() => {
+      getUsedCar(id).then((c) => {
+        const r = c.raw;
         setFormData({
-          make: 'Toyota',
-          model: 'Camry',
-          year: 2023,
-          price: '32500',
-          mileage: '15000',
-          fuelType: 'Petrol',
-          transmission: 'Automatic',
-          status: 'Available',
-          description: 'Low mileage, full service history, one owner. Well-maintained vehicle with all service records.',
-          images: ['image1.jpg', 'image2.jpg']
+          car: r.car, year: r.year, price: r.price, cost: r.cost,
+          vip_price: r.vip_price ?? '', mileage: r.mileage, condition: r.condition,
+          fuel_type: r.fuel_type, transmission: r.transmission,
+          exterior_color: r.exterior_color, vin: r.vin, status: r.status,
+          description: r.description || '',
         });
-        setImagePreview([
-          'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=200&h=200&fit=crop',
-          'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=200&h=200&fit=crop&crop=center'
-        ]);
-        setLoading(false);
-      }, 500);
+        setExistingImages(r.images);
+      }).catch(() => toast.error('Failed to load car'));
     }
   }, [id]);
 
@@ -71,47 +80,57 @@ const CarForm = () => {
   const handleImageUpload = (e) => {
     const files = Array.from(e.target.files);
     if (files.length > 0) {
-      const previews = files.map(file => URL.createObjectURL(file));
-      setImagePreview([...imagePreview, ...previews]);
-      setFormData({ ...formData, images: [...formData.images, ...files] });
+      setNewFiles([...newFiles, ...files]);
+      setNewPreviews([...newPreviews, ...files.map((f) => URL.createObjectURL(f))]);
     }
   };
 
-  const removeImage = (index) => {
-    const newPreviews = imagePreview.filter((_, i) => i !== index);
-    const newImages = formData.images.filter((_, i) => i !== index);
-    setImagePreview(newPreviews);
-    setFormData({ ...formData, images: newImages });
+  const removeNew = (index) => {
+    setNewFiles(newFiles.filter((_, i) => i !== index));
+    setNewPreviews(newPreviews.filter((_, i) => i !== index));
+  };
+
+  const removeExisting = async (imageId) => {
+    try {
+      await deleteUsedCarImage(id, imageId);
+      setExistingImages(existingImages.filter((i) => i.id !== imageId));
+    } catch (err) {
+      toast.error('Could not delete image');
+    }
   };
 
   const validateForm = () => {
     const newErrors = {};
-    if (!formData.make.trim()) newErrors.make = 'Make is required';
-    if (!formData.model.trim()) newErrors.model = 'Model is required';
+    if (!formData.car) newErrors.car = 'Car is required';
     if (!formData.year) newErrors.year = 'Year is required';
     if (!formData.price || formData.price <= 0) newErrors.price = 'Valid price is required';
-    if (formData.mileage && formData.mileage < 0) newErrors.mileage = 'Mileage cannot be negative';
-    
+    if (formData.cost === '' || formData.cost < 0) newErrors.cost = 'Cost is required';
+    if (formData.mileage === '' || formData.mileage < 0) newErrors.mileage = 'Mileage is required';
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(formData.vin)) newErrors.vin = '17 characters, uppercase, no I/O/Q';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
     if (!validateForm()) {
       toast.error('Please fix the errors in the form');
       return;
     }
-
     setLoading(true);
-
-    // Simulate API call
-    setTimeout(() => {
+    try {
+      await saveUsedCar(isEditing ? id : null, formData, newFiles);
       toast.success(isEditing ? 'Car updated successfully! 🚗' : 'Car added successfully! 🚗');
       navigate('/admin/cars');
+    } catch (err) {
+      const data = err.response?.data;
+      if (data && typeof data === 'object') {
+        setErrors(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, [].concat(v).join(' ')])));
+      }
+      toast.error('Save failed - check the form');
+    } finally {
       setLoading(false);
-    }, 1500);
+    }
   };
 
   return (
@@ -156,32 +175,24 @@ const CarForm = () => {
               <div className="form-row">
                 <div className="form-group">
                   <label>
-                    Make <span className="required">*</span>
+                    Car (make &amp; model) <span className="required">*</span>
                   </label>
-                  <input
-                    type="text"
-                    name="make"
-                    value={formData.make}
-                    onChange={handleChange}
-                    placeholder="e.g., Toyota, BMW, Mercedes"
-                    className={errors.make ? 'error' : ''}
-                  />
-                  {errors.make && <span className="error-message">{errors.make}</span>}
+                  <select name="car" value={formData.car} onChange={handleChange} className={errors.car ? 'error' : ''}>
+                    <option value="">Select...</option>
+                    {options.cars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  {errors.car && <span className="error-message">{errors.car}</span>}
                 </div>
 
                 <div className="form-group">
-                  <label>
-                    Model <span className="required">*</span>
-                  </label>
+                  <label>VIN <span className="required">*</span></label>
                   <input
-                    type="text"
-                    name="model"
-                    value={formData.model}
-                    onChange={handleChange}
-                    placeholder="e.g., Camry, X5, E-Class"
-                    className={errors.model ? 'error' : ''}
+                    type="text" name="vin" value={formData.vin}
+                    onChange={(e) => handleChange({ target: { name: 'vin', value: e.target.value.toUpperCase() } })}
+                    maxLength="17" placeholder="17 characters"
+                    className={errors.vin ? 'error' : ''}
                   />
-                  {errors.model && <span className="error-message">{errors.model}</span>}
+                  {errors.vin && <span className="error-message">{errors.vin}</span>}
                 </div>
               </div>
 
@@ -222,6 +233,19 @@ const CarForm = () => {
 
               <div className="form-row">
                 <div className="form-group">
+                  <label>Cost ($) <span className="required">*</span></label>
+                  <input type="number" name="cost" value={formData.cost} onChange={handleChange} min="0" className={errors.cost ? 'error' : ''} />
+                  {errors.cost && <span className="error-message">{errors.cost}</span>}
+                </div>
+                <div className="form-group">
+                  <label>VIP Price ($)</label>
+                  <input type="number" name="vip_price" value={formData.vip_price} onChange={handleChange} min="0" />
+                  {errors.vip_price && <span className="error-message">{errors.vip_price}</span>}
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
                   <label>Mileage (mi)</label>
                   <input
                     type="number"
@@ -237,16 +261,8 @@ const CarForm = () => {
 
                 <div className="form-group">
                   <label>Fuel Type</label>
-                  <select
-                    name="fuelType"
-                    value={formData.fuelType}
-                    onChange={handleChange}
-                  >
-                    <option value="Petrol">⛽ Petrol</option>
-                    <option value="Diesel">⛽ Diesel</option>
-                    <option value="Electric">⚡ Electric</option>
-                    <option value="Hybrid">⚡ Hybrid</option>
-                    <option value="CNG">🔵 CNG</option>
+                  <select name="fuel_type" value={formData.fuel_type} onChange={handleChange}>
+                    {options.fuel_types.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
                   </select>
                 </div>
               </div>
@@ -254,28 +270,32 @@ const CarForm = () => {
               <div className="form-row">
                 <div className="form-group">
                   <label>Transmission</label>
-                  <select
-                    name="transmission"
-                    value={formData.transmission}
-                    onChange={handleChange}
-                  >
-                    <option value="Automatic">⚙️ Automatic</option>
-                    <option value="Manual">⚙️ Manual</option>
-                    <option value="CVT">⚙️ CVT</option>
-                    <option value="Semi-Automatic">⚙️ Semi-Automatic</option>
+                  <select name="transmission" value={formData.transmission} onChange={handleChange}>
+                    {options.transmissions.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </select>
                 </div>
 
                 <div className="form-group">
                   <label>Status</label>
-                  <select
-                    name="status"
-                    value={formData.status}
-                    onChange={handleChange}
-                  >
-                    <option value="Available">✅ Available</option>
-                    <option value="Reserved">🔄 Reserved</option>
-                    <option value="Sold">❌ Sold</option>
+                  <select name="status" value={formData.status} onChange={handleChange}>
+                    {options.statuses.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="form-section">
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Condition</label>
+                  <select name="condition" value={formData.condition} onChange={handleChange}>
+                    {options.conditions.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Exterior Color</label>
+                  <select name="exterior_color" value={formData.exterior_color} onChange={handleChange}>
+                    {options.colors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   </select>
                 </div>
               </div>
@@ -321,16 +341,20 @@ const CarForm = () => {
                 />
               </div>
 
-              {imagePreview.length > 0 && (
+              {(existingImages.length > 0 || newPreviews.length > 0) && (
                 <div className="upload-preview">
-                  {imagePreview.map((img, index) => (
-                    <div key={index} className="preview-item">
-                      <img src={img} alt={`Preview ${index + 1}`} />
-                      <button 
-                        type="button"
-                        onClick={() => removeImage(index)}
-                        className="preview-remove"
-                      >
+                  {existingImages.map((img) => (
+                    <div key={`e${img.id}`} className="preview-item">
+                      <img src={img.image} alt="Car" />
+                      <button type="button" onClick={() => removeExisting(img.id)} className="preview-remove">
+                        <FaTrash />
+                      </button>
+                    </div>
+                  ))}
+                  {newPreviews.map((img, index) => (
+                    <div key={`n${index}`} className="preview-item">
+                      <img src={img} alt={`New ${index + 1}`} />
+                      <button type="button" onClick={() => removeNew(index)} className="preview-remove">
                         <FaTrash />
                       </button>
                     </div>
@@ -339,7 +363,7 @@ const CarForm = () => {
               )}
 
               <div className="upload-info">
-                <span>{imagePreview.length} image(s) uploaded</span>
+                <span>{existingImages.length + newPreviews.length} image(s)</span>
                 <span className="upload-max">Max 10 images</span>
               </div>
             </div>

@@ -14,37 +14,26 @@ import CarComparePage from './components/CarComparePage';
 import AccessoriesPage from './components/AccessoriesPage';
 import Features from './components/Features';
 import Contact from './components/Contact';
-import { carsData } from './data/carsData';
+import DataState from './components/DataState';
+import { useLoad, getNewCars, getUsedCars } from './services/catalog';
 import SettingsPage from './components/SettingsPage';
 import MyPurchasesPage from './components/MyPurchasesPage';
 import MyVehiclesPage from './components/MyVehiclesPage';
 
-// Wrapper components to pass navigation
+// These pages load their cars from the backend.
 const NewCarsWrapper = () => {
-  const [selectedCar, setSelectedCar] = React.useState(null);
-  const [showDetail, setShowDetail] = React.useState(false);
-  
-  const handleViewDetails = (car) => {
-    window.location.href = `/car/${car.id}`;
-  };
-  
-  return <NewCars cars={carsData.filter(c => c.year >= 2020)} onViewDetails={handleViewDetails} />;
+  const { data, loading, error } = useLoad('new', getNewCars);
+  return <DataState loading={loading} error={error}><NewCars cars={data || []} /></DataState>;
 };
 
 const UsedCarsWrapper = () => {
-  const handleViewDetails = (car) => {
-    window.location.href = `/car/${car.id}`;
-  };
-  
-  return <UsedCars cars={carsData.filter(c => c.year < 2020)} onViewDetails={handleViewDetails} />;
+  const { data, loading, error } = useLoad('used', getUsedCars);
+  return <DataState loading={loading} error={error}><UsedCars cars={data || []} /></DataState>;
 };
 
-const CarCatalogWrapper = () => {
-  const handleViewDetails = (car) => {
-    window.location.href = `/car/${car.id}`;
-  };
-  
-  return <HomePage onViewDetails={handleViewDetails} />;
+const CompareWrapper = () => {
+  const { data, loading, error } = useLoad('new', getNewCars);
+  return <DataState loading={loading} error={error}><CarComparePage cars={data || []} /></DataState>;
 };
 
 function AppRouter() {
@@ -61,8 +50,9 @@ function AppRouter() {
               <Route path="/new-cars" element={<NewCarsWrapper />} />
               <Route path="/used-cars" element={<UsedCarsWrapper />} />
               <Route path="/car/:id" element={<CarDetailPage />} />
+              <Route path="/used-car/:id" element={<CarDetailPage used />} />
               <Route path="/checkout" element={<CheckoutPage />} />
-              <Route path="/compare" element={<CarComparePage cars={carsData} />} />
+              <Route path="/compare" element={<CompareWrapper />} />
               <Route path="/accessories" element={<AccessoriesPage />} />
               <Route path="/features" element={<Features />} />
               <Route path="/contact" element={<Contact />} />

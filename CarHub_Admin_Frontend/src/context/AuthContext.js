@@ -1,5 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 
+import api from '../components/admin/services/api';
+
 const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
@@ -19,32 +21,35 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  const login = async (email, password) => {
-    // Simulate API call
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (email === 'admin@autoshow.com' && password === 'admin123') {
-          const userData = {
-            id: 1,
-            name: 'John Admin',
-            email: 'admin@autoshow.com',
-            phone: '+1 (555) 123-4567',
-            role: 'super_admin',
-            avatar: 'https://ui-avatars.com/api/?name=John+Admin&background=FFD700&color=000&size=36'
-          };
-          
-          localStorage.setItem('adminToken', 'fake-jwt-token');
-          localStorage.setItem('adminUser', JSON.stringify(userData));
-          setUser(userData);
-          resolve(userData);
-        } else {
-          reject(new Error('Invalid credentials'));
-        }
-      }, 1000);
-    });
+  const login = async (username, password) => {
+    const { data } = await api.post('/api/token/', { username, password });
+    localStorage.setItem('adminToken', data.access);
+    localStorage.setItem('adminRefresh', data.refresh);
+
+    try {
+      // 403 here means the account is not staff.
+      const { data: me } = await api.get('/api/accounts/staff/me/');
+      const name = `${me.first_name} ${me.last_name}`.trim() || me.username;
+      const userData = {
+        id: me.id,
+        name,
+        username: me.username,
+        email: me.email,
+        role: me.is_superuser ? 'super_admin' : 'staff',
+        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=FFD700&color=000&size=36`
+      };
+      localStorage.setItem('adminUser', JSON.stringify(userData));
+      setUser(userData);
+      return userData;
+    } catch (err) {
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('adminRefresh');
+      throw err;
+    }
   };
 
   const logout = () => {
+    localStorage.removeItem('adminRefresh');
     localStorage.removeItem('adminToken');
     localStorage.removeItem('adminUser');
     setUser(null);
