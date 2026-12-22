@@ -1,10 +1,13 @@
 from django.contrib import admin
 from django import forms
+from django.db import transaction
+from django.contrib import messages
 
 from .auto_select import only_choice_features, standard_features
 from .models import (Brand, Car, CarModel, CarUnit, Engine, CarModelEngine, FeatureCategory, Feature, Payment, Transmission, CarModelTransmission, Brake, CarModelBrake, Exhaust, CarModelExhaust, CarModelWheelPackage,
                       WheelPackage, WheelDesign, Tyre, WheelSize, TyreSize, Color, CarModelFeature, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Accessory, AccessoryImage, AccessoryCompatibility, 
                       CarModelColor, SiteSettings, Order, OrderItem)
+from .deposit import confirm_deposit, expire_if_overdue
 
 
 class CarModelEngineInline(admin.TabularInline):
@@ -609,6 +612,18 @@ class OrderAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+
+        order = Order.objects.select_for_update().get(pk=form.instance.id)
+
+        has_deposit = order.payments.filter(kind='deposit').exists()
+
+        if has_deposit and expire_if_overdue(order):
+            messages.warning(request, "This order has expired. The deposit payment was recorded but no car was reserved. Refund it or ask the customer to place a new order.")
+        elif has_deposit and order.status == Order.Status.PENDING_DEPOSIT:
+            confirm_deposit(order)    
 
 admin.site.register(Brand, BrandAdmin)
 admin.site.register(Car, CarAdmin)

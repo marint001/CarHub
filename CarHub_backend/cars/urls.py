@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .staff_crud import RESOURCES, make_viewset, crud_index
 from .staff_views import StaffUsedCarViewSet, StaffOrderViewSet, used_car_options, site_settings, dashboard_stats, StaffUnitViewSet, unit_options, unit_choices, order_item_assign_unit, order_item_suggestions, order_add_payment, payment_delete
 from .views import (accessory_detail, accessory_list, car_detail, car_list, calculate_configuration, add_to_cart, clear_cart, place_order, remove_cart_item, view_cart, update_cart_quantity,
-                    used_car_list, used_car_detail)
+                    used_car_list, used_car_detail, pay_order_deposit)
 
 router = DefaultRouter()
 router.register('staff/used-cars', StaffUsedCarViewSet, basename='staff-used-car')
@@ -37,4 +37,5 @@ urlpatterns = [
     path('accessories/', accessory_list),
     path('accessories/<int:pk>/', accessory_detail),
     path('orders/place/', place_order),
-] + router.urls
+    path('orders/<int:order_id>/pay-deposit/', pay_order_deposit),
+]

@@ -1,7 +1,12 @@
-from .models import CarUnit
+from .models import CarUnit, Order, Payment
+from django.db import transaction
+from datetime import timedelta
+from django.utils import timezone
+
+ORDER_EXPIRY_DAYS = 7
 
 def find_matching_unit(item):
-    candidates = CarUnit.objects.filter(
+    candidates = CarUnit.objects.select_for_update().filter(
         status=CarUnit.Status.AVAILABLE,
         car_model=item.car_model,
         engine=item.engine,
@@ -20,3 +25,79 @@ def find_matching_unit(item):
             return unit
         
     return None
+
+def create_on_order_unit(item):
+    unit = CarUnit.objects.create(
+        car_model=item.car_model,
+        engine=item.engine,
+        transmission=item.transmission,
+        brake=item.brake,
+        exhaust=item.exhaust,
+        wheel_package=item.wheel_package,
+        color=item.color,
+        source='factory',
+        status=CarUnit.Status.ON_ORDER
+    )
+    unit.features.set(item.features.all())
+    return unit
+
+def assign_units(order):
+    for item in order.items.all():
+        unit = find_matching_unit(item)
+
+        if unit is None:
+            unit = create_on_order_unit(item)
+        else:
+            unit.status = CarUnit.Status.RESERVED
+            unit.save()
+
+        item.unit = unit
+        item.save()
+
+def expire_if_overdue(order):
+    # returns True if the order is (now) expired
+    if order.status == Order.Status.EXPIRED:
+        return True
+
+    if order.status != Order.Status.PENDING_DEPOSIT:
+        return False
+
+    deadline = order.created_at + timedelta(days=ORDER_EXPIRY_DAYS)
+
+    if timezone.now() > deadline:
+        order.status = Order.Status.EXPIRED
+        order.save()
+        return True
+
+    return False
+
+def confirm_deposit(order):
+    # call this only inside transaction.atomic(), with the order already locked
+    if order.status != Order.Status.PENDING_DEPOSIT:
+        raise ValueError("This order cannot be paid")
+
+    assign_units(order)
+
+    order.status = Order.Status.RESERVED
+    order.save()
+
+def pay_deposit(order_id, method):
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(id=order_id)
+
+        expired = expire_if_overdue(order)
+
+        if not expired:
+            confirm_deposit(order)
+
+            Payment.objects.create(
+                order=order,
+                kind='deposit',
+                method=method,
+                amount=order.deposit_amount,
+            )
+
+    if expired:
+        raise ValueError("This order has expired")
+
+    return order
