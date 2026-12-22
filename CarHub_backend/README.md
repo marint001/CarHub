@@ -52,4 +52,8 @@ Conflict Logic: Prevents selecting incompatible parts (e.g., specific wheels onl
 7. **Run:**
    `python manage.py runserver`
 
-## This Project is still in development and Frontend is pending
+## Status
+
+Still in development. This repository is now a merged monorepo: see the root `README.md` for the three apps, what works and what is not built yet. The frontends exist in `../CarHub_Frontend` and `../CarHub_Admin_Frontend` but are not yet connected to this API.
+
+Note: the setup steps above use a `venv` inside this folder, which is stale. Use the `.venv` at the repository root instead (`.\.venv\Scripts\Activate.ps1`).
