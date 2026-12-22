@@ -1,6 +1,8 @@
 from rest_framework import serializers
+from datetime import timedelta
+from .deposit import ORDER_EXPIRY_DAYS
 from .models import (AccessoryCompatibility, CarModel, CarModelColor, CarModelEngine, Engine, CarModelFeature, Feature, FeatureCategory, CarModelWheelPackage, CarModelTransmission, CarModelBrake, Transmission, Brake, CarModelExhaust, Exhaust,
-                     CartItemFeature, CartItemConfiguration, CartItem, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Color, AccessoryImage, Accessory)
+                     CartItemFeature, CartItemConfiguration, CartItem, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Color, AccessoryImage, Accessory, Order, OrderItem, Payment)
 
 
 class CarListSerializer(serializers.ModelSerializer):
@@ -524,3 +526,81 @@ class AccessorySerializer(serializers.ModelSerializer):
 
         user = request.user
         return user.is_staff or user.groups.filter(name='VIP').exists()
+
+class OrderItemSerializer(serializers.ModelSerializer):
+    car = serializers.SerializerMethodField()
+    thumbnail = serializers.SerializerMethodField()
+    unit_status = serializers.CharField(source='unit.status', default=None)
+    engine = serializers.CharField(source='engine.engine.engine_type', default=None)
+    transmission = serializers.CharField(source='transmission.transmission.name', default=None)
+    brake = serializers.CharField(source='brake.brake.name', default=None)     
+    exhaust = serializers.CharField(source='exhaust.exhaust.name', default=None)          
+    color = serializers.CharField(source='color.color.name', default=None)        
+    wheel = serializers.SerializerMethodField()
+    features = serializers.SerializerMethodField()
+
+    def get_features(self, obj):
+        return [f.feature.name for f in obj.features.all()]
+
+    class Meta:
+        model = OrderItem
+        fields = ['id', 'car', 'thumbnail', 'price', 'unit_status', 'engine', 'transmission', 'brake', 'exhaust', 'color', 'wheel', 'features']
+
+    def get_car(self, obj):
+        return (
+            f"{obj.car_model.car.brand.name} "
+            f"{obj.car_model.car.name} "
+            f"{obj.car_model.year}"
+        )
+
+    def get_thumbnail(self, obj):
+        image = obj.car_model.images.filter(is_primary=True).first()
+        if image is None:
+            return None
+        request = self.context.get('request')
+        return request.build_absolute_uri(image.image.url)
+    
+    def get_wheel(self, obj):
+        if not obj.wheel_package:
+            return None
+
+        package = obj.wheel_package.package
+
+        return (
+            f"{package.wheel_size.size_inch}\" "
+            f"{package.wheel_design.name}"
+        )
+
+class PaymentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Payment
+        fields = ['id', 'kind', 'method', 'amount', 'created_at']
+
+class OrderListSerializer(serializers.ModelSerializer):
+    car_count = serializers.SerializerMethodField()
+    first_car = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = ['id', 'created_at', 'status', 'total_price', 'deposit_amount', 'car_count', 'first_car']
+
+    def get_car_count(self, obj):
+        return len(obj.items.all())
+
+    def get_first_car(self, obj):
+        items = obj.items.all()
+        if not items:
+            return None
+        return OrderItemSerializer(items[0], context=self.context).adata
+
+class OrderDetailSerializer(serializers.ModelSerializer):
+    items = OrderItemSerializer(many=True, read_only=True)
+    payments = Payment(many=True, read_only=True)
+    pay_by = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = ['id', 'created_at', 'status', 'total_price', 'deposit_percent', 'deposit_amount', 'pay_by', 'items', 'payments']
+
+    def get_pay_by(self, obj):
+        deadline = Order.Status.PENDING_DEPOSIT + timedelta(days=ORDER_EXPIRY_DAYS)
