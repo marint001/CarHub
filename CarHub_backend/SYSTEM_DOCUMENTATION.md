@@ -1,7 +1,7 @@
 # CarHub System Documentation
 
 Last updated: 2026-12-21 (added Staff API note in section 8; other text last checked 2026-12-18) (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
-Last updated: 2026-12-20 (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
+Last updated: 2026-12-22 (API table updated for orders, accessories in the cart, delivery; stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
 
 ## 1. Purpose of this document
 
@@ -315,9 +315,14 @@ All paths below are relative to the backend host.
 | DELETE | `/api/cars/cart/item/<id>/remove/` | JWT | Remove one cart item |
 | PATCH | `/api/cars/cart/item/<id>/update/` | JWT | Set cart-item quantity |
 | DELETE | `/api/cars/cart/clear/` | JWT | Remove all items from the cart |
-| POST | `/api/cars/orders/place/` | JWT | Turn the cart into an order awaiting its deposit |
+| POST | `/api/cars/orders/place/` | JWT | Turn the cart (cars and/or accessories) into an order awaiting its deposit. Optional body `{"delivery": true, "delivery_address": "...", "delivery_phone": "..."}` |
 | POST | `/api/cars/orders/<id>/pay-deposit/` | JWT | Pay the deposit of the customer's own order. Body `{"method": "qr_code" or "card"}`. Returns `{"message", "order_id", "status"}`; 400 `{"error": ...}` for a wrong method, an order that cannot be paid, or an expired order |
-| GET | `/api/cars/accessories/` | Public | Paginated accessory list |
+| GET | `/api/cars/orders/` | JWT | The customer's own orders, newest first, paginated, `?status=`. Each has `car_count`, `accessory_count`, `delivery_status` (null = pickup), `first_car` (name, thumbnail, options) |
+| GET | `/api/cars/orders/<id>/` | JWT | One own order: cars with options and unit status, accessories, payments, `pay_by` (deposit deadline while unpaid), `delivery` (with `fee_note` while the fee is not set), `balance_due`. 404 for another customer's order |
+| POST | `/api/cars/cart/accessories/add/` | JWT | Body `{"accessory_id", "quantity"}`; 400 if more than current stock |
+| PATCH | `/api/cars/cart/accessories/<id>/update/` | JWT | Body `{"quantity"}` |
+| DELETE | `/api/cars/cart/accessories/<id>/remove/` | JWT | Remove an accessory line. `GET /api/cars/cart/` now also returns `accessories` and includes them in `cart_total` |
+| GET | `/api/cars/accessories/` | Public | Paginated accessory list. `?car_model=<id>` or `?used_car=<id>` = only accessories that fit that car; `?in_stock=true`. Includes `stock_quantity`, `in_stock` |
 | GET | `/api/cars/accessories/<id>/` | Public | Accessory detail |
 | GET | `/api/cars/used-cars/` | Public | Paginated used-car list (`status='available'` only) |
 | GET | `/api/cars/used-cars/<id>/` | Public | Used-car detail (`status='available'` only) |

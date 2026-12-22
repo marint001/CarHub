@@ -1,135 +1,102 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 
+// Login and register window. The look comes from global.css (.auth-*), so
+// there are no colour or size animations here; only the window fades in.
+// Login uses the USERNAME (the backend does not log in by email).
+
+const emptyRegister = { username: '', email: '', phone: '', password: '', confirmPassword: '' };
+
+const PasswordInput = ({ value, onChange, placeholder, show, onToggle, autoComplete }) => (
+  <div className="form-group">
+    <span className="input-icon">🔒</span>
+    <input
+      type={show ? 'text' : 'password'}
+      placeholder={placeholder}
+      value={value}
+      onChange={onChange}
+      autoComplete={autoComplete}
+      required
+    />
+    {onToggle && (
+      <button type="button" className="password-toggle" onClick={onToggle}>
+        {show ? 'Hide' : 'Show'}
+      </button>
+    )}
+  </div>
+);
+
 const AuthModal = ({ isOpen, onClose }) => {
+  const { login, register } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loginForm, setLoginForm] = useState({ email: '', password: '' });
-  const [registerForm, setRegisterForm] = useState({ 
-    name: '', email: '', phone: '', password: '', confirmPassword: '' 
-  });
-  const { login, register } = useAuth();
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
+  const [registerForm, setRegisterForm] = useState(emptyRegister);
 
-  // Animation variants
-  const overlayVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1, transition: { duration: 0.3 } }
-  };
-
-  const modalVariants = {
-    hidden: { opacity: 0, scale: 0.8, y: 50 },
-    visible: { 
-      opacity: 1, 
-      scale: 1, 
-      y: 0,
-      transition: { 
-        type: "spring", 
-        damping: 25, 
-        stiffness: 300,
-        duration: 0.4 
-      }
-    },
-    exit: { 
-      opacity: 0, 
-      scale: 0.8, 
-      y: 50,
-      transition: { duration: 0.3 }
+  // Start clean every time the window opens.
+  useEffect(() => {
+    if (isOpen) {
+      setError('');
+      setShowPassword(false);
+      setLoading(false);
     }
+  }, [isOpen]);
+
+  // Close with the Escape key.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  const switchTo = (login) => {
+    setIsLogin(login);
+    setError('');
+    setShowPassword(false);
   };
 
-  const tabVariants = {
-    inactive: { 
-      opacity: 0.6, 
-      scale: 1,
-      transition: { duration: 0.2 }
-    },
-    active: { 
-      opacity: 1, 
-      scale: 1.05,
-      backgroundColor: "#e63946",
-      color: "white",
-      transition: { duration: 0.2 }
-    }
-  };
-
-  const formVariants = {
-    hidden: { opacity: 0, x: -50 },
-    visible: { 
-      opacity: 1, 
-      x: 0,
-      transition: { 
-        type: "spring", 
-        stiffness: 300, 
-        damping: 30,
-        duration: 0.4 
-      }
-    },
-    exit: { 
-      opacity: 0, 
-      x: 50,
-      transition: { duration: 0.3 }
-    }
-  };
-
-  const inputVariants = {
-    focus: { scale: 1.02, borderColor: "#e63946", boxShadow: "0 0 0 3px rgba(230,57,70,0.1)" },
-    blur: { scale: 1, borderColor: "#e0e0e0", boxShadow: "none" }
-  };
-
-  const buttonVariants = {
-    hover: { scale: 1.02, y: -2, boxShadow: "0 5px 15px rgba(230,57,70,0.3)" },
-    tap: { scale: 0.98 },
-    loading: { scale: 0.98, opacity: 0.7 }
-  };
-
-  const errorVariants = {
-    hidden: { opacity: 0, y: -20, height: 0 },
-    visible: { opacity: 1, y: 0, height: "auto", transition: { duration: 0.3 } }
-  };
-
-  if (!isOpen) return null;
+  // The error stays until the user types again, so there is time to read it.
+  const editLogin = (field) => (e) => { setLoginForm({ ...loginForm, [field]: e.target.value }); setError(''); };
+  const editRegister = (field) => (e) => { setRegisterForm({ ...registerForm, [field]: e.target.value }); setError(''); };
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     try {
-      await login(loginForm.email, loginForm.password);
+      await login(loginForm.username.trim(), loginForm.password);
+      setLoginForm({ username: '', password: '' });
       onClose();
-    } catch (err) { 
+    } catch (err) {
       setError(err.message);
-      setTimeout(() => setError(''), 3000);
-    } finally { 
+    } finally {
       setLoading(false);
     }
   };
 
   const handleRegister = async (e) => {
     e.preventDefault();
+    if (registerForm.password !== registerForm.confirmPassword) {
+      setError('The two passwords do not match.');
+      return;
+    }
+    if (registerForm.password.length < 6) {
+      setError('The password must be at least 6 characters.');
+      return;
+    }
     setLoading(true);
     setError('');
-    if (registerForm.password !== registerForm.confirmPassword) { 
-      setError('Passwords do not match');
-      setLoading(false);
-      setTimeout(() => setError(''), 3000);
-      return; 
-    }
-    if (registerForm.password.length < 6) { 
-      setError('Password must be at least 6 characters');
-      setLoading(false);
-      setTimeout(() => setError(''), 3000);
-      return; 
-    }
     try {
-      await register(registerForm.name, registerForm.email, registerForm.password, registerForm.phone);
+      await register(registerForm.username.trim(), registerForm.email.trim(), registerForm.password, registerForm.phone.trim());
+      setRegisterForm(emptyRegister);
       onClose();
-    } catch (err) { 
+    } catch (err) {
       setError(err.message);
-      setTimeout(() => setError(''), 3000);
-    } finally { 
+    } finally {
       setLoading(false);
     }
   };
@@ -137,331 +104,131 @@ const AuthModal = ({ isOpen, onClose }) => {
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div 
+        <motion.div
           className="auth-modal-overlay"
-          variants={overlayVariants}
-          initial="hidden"
-          animate="visible"
-          exit="hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           onClick={onClose}
         >
-          <motion.div 
+          <motion.div
             className="auth-modal"
-            variants={modalVariants}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 30 }}
+            transition={{ duration: 0.2 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <motion.button 
-              className="auth-modal-close"
-              whileHover={{ scale: 1.1, rotate: 90 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={onClose}
-            >
-              ×
-            </motion.button>
-            
+            <button type="button" className="auth-modal-close" onClick={onClose} aria-label="Close">×</button>
+
             <div className="auth-modal-header">
               <div className="auth-tabs">
-                <motion.button 
-                  className={`auth-tab ${isLogin ? 'active' : ''}`}
-                  variants={tabVariants}
-                  animate={isLogin ? 'active' : 'inactive'}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => {
-                    setIsLogin(true);
-                    setError('');
-                  }}
-                >
+                <button type="button" className={`auth-tab ${isLogin ? 'active' : ''}`} onClick={() => switchTo(true)}>
                   Sign In
-                </motion.button>
-                <motion.button 
-                  className={`auth-tab ${!isLogin ? 'active' : ''}`}
-                  variants={tabVariants}
-                  animate={!isLogin ? 'active' : 'inactive'}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => {
-                    setIsLogin(false);
-                    setError('');
-                  }}
-                >
+                </button>
+                <button type="button" className={`auth-tab ${!isLogin ? 'active' : ''}`} onClick={() => switchTo(false)}>
                   Create Account
-                </motion.button>
+                </button>
               </div>
             </div>
-            
+
             <div className="auth-modal-body">
-              <AnimatePresence mode="wait">
-                {error && (
-                  <motion.div 
-                    className="auth-error"
-                    variants={errorVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="hidden"
-                  >
-                    ⚠️ {error}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-              
-              <AnimatePresence mode="wait">
+              {error && <div className="auth-error">⚠️ {error}</div>}
+
+              {isLogin ? (
+                <form onSubmit={handleLogin}>
+                  <div className="form-group">
+                    <span className="input-icon">👤</span>
+                    <input
+                      type="text"
+                      placeholder="Username"
+                      value={loginForm.username}
+                      onChange={editLogin('username')}
+                      autoComplete="username"
+                      autoFocus
+                      required
+                    />
+                  </div>
+                  <PasswordInput
+                    placeholder="Password"
+                    value={loginForm.password}
+                    onChange={editLogin('password')}
+                    show={showPassword}
+                    onToggle={() => setShowPassword(!showPassword)}
+                    autoComplete="current-password"
+                  />
+                  <p className="auth-hint">Forgot your password? Please contact the shop.</p>
+                  <button type="submit" className="auth-submit-btn" disabled={loading}>
+                    {loading ? 'Signing in…' : 'Sign In'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleRegister}>
+                  <div className="form-group">
+                    <span className="input-icon">👤</span>
+                    <input
+                      type="text"
+                      placeholder="Username (used to sign in)"
+                      value={registerForm.username}
+                      onChange={editRegister('username')}
+                      autoComplete="username"
+                      autoFocus
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <span className="input-icon">📧</span>
+                    <input
+                      type="email"
+                      placeholder="Email address"
+                      value={registerForm.email}
+                      onChange={editRegister('email')}
+                      autoComplete="email"
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <span className="input-icon">📞</span>
+                    <input
+                      type="tel"
+                      placeholder="Phone number (optional)"
+                      value={registerForm.phone}
+                      onChange={editRegister('phone')}
+                      autoComplete="tel"
+                    />
+                  </div>
+                  <PasswordInput
+                    placeholder="Password (at least 6 characters)"
+                    value={registerForm.password}
+                    onChange={editRegister('password')}
+                    show={showPassword}
+                    onToggle={() => setShowPassword(!showPassword)}
+                    autoComplete="new-password"
+                  />
+                  <PasswordInput
+                    placeholder="Confirm password"
+                    value={registerForm.confirmPassword}
+                    onChange={editRegister('confirmPassword')}
+                    show={showPassword}
+                    autoComplete="new-password"
+                  />
+                  <button type="submit" className="auth-submit-btn" disabled={loading}>
+                    {loading ? 'Creating account…' : 'Create Account'}
+                  </button>
+                </form>
+              )}
+
+              <div className="auth-footer">
                 {isLogin ? (
-                  <motion.form
-                    key="login"
-                    variants={formVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="exit"
-                    onSubmit={handleLogin}
-                  >
-                    <motion.div 
-                      className="form-group"
-                      whileHover={{ x: 5 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <span className="input-icon">📧</span>
-                      <motion.input
-                        type="text"
-                        name="username"
-                        placeholder="Username"
-                        value={loginForm.email}
-                        onChange={(e) => setLoginForm({...loginForm, email: e.target.value})}
-                        variants={inputVariants}
-                        whileFocus="focus"
-                        animate="blur"
-                        required
-                      />
-                    </motion.div>
-                    
-                    <motion.div 
-                      className="form-group"
-                      whileHover={{ x: 5 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <span className="input-icon">🔒</span>
-                      <motion.input
-                        type={showPassword ? 'text' : 'password'}
-                        name="password"
-                        placeholder="Password"
-                        value={loginForm.password}
-                        onChange={(e) => setLoginForm({...loginForm, password: e.target.value})}
-                        variants={inputVariants}
-                        whileFocus="focus"
-                        animate="blur"
-                        required
-                      />
-                      <motion.button 
-                        type="button"
-                        className="password-toggle"
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? '👁️' : '👁️‍🗨️'}
-                      </motion.button>
-                    </motion.div>
-                    
-                    <div className="form-options">
-                      <label className="checkbox-label">
-                        <motion.input 
-                          type="checkbox" 
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.9 }}
-                        /> Remember me
-                      </label>
-                      <motion.a 
-                        href="#" 
-                        className="forgot-password"
-                        whileHover={{ x: 3 }}
-                      >
-                        Forgot Password?
-                      </motion.a>
-                    </div>
-                    
-                    <motion.button 
-                      type="submit" 
-                      className="auth-submit-btn"
-                      variants={buttonVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                      animate={loading ? "loading" : ""}
-                      disabled={loading}
-                    >
-                      {loading ? (
-                        <motion.div
-                          animate={{ rotate: 360 }}
-                          transition={{ repeat: Infinity, duration: 1 }}
-                          style={{ display: 'inline-block' }}
-                        >
-                          ⚡
-                        </motion.div>
-                      ) : 'Sign In'}
-                    </motion.button>
-                  </motion.form>
-                ) : (
-                  <motion.form
-                    key="register"
-                    variants={formVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="exit"
-                    onSubmit={handleRegister}
-                  >
-                    <motion.div 
-                      className="form-group"
-                      whileHover={{ x: 5 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <span className="input-icon">👤</span>
-                      <motion.input
-                        type="text"
-                        name="name"
-                        placeholder="Username"
-                        value={registerForm.name}
-                        onChange={(e) => setRegisterForm({...registerForm, name: e.target.value})}
-                        variants={inputVariants}
-                        whileFocus="focus"
-                        animate="blur"
-                        required
-                      />
-                    </motion.div>
-                    
-                    <motion.div 
-                      className="form-group"
-                      whileHover={{ x: 5 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <span className="input-icon">📧</span>
-                      <motion.input
-                        type="email"
-                        name="email"
-                        placeholder="Email Address"
-                        value={registerForm.email}
-                        onChange={(e) => setRegisterForm({...registerForm, email: e.target.value})}
-                        variants={inputVariants}
-                        whileFocus="focus"
-                        animate="blur"
-                        required
-                      />
-                    </motion.div>
-                    
-                    <motion.div 
-                      className="form-group"
-                      whileHover={{ x: 5 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <span className="input-icon">📞</span>
-                      <motion.input
-                        type="tel"
-                        name="phone"
-                        placeholder="Phone Number (optional)"
-                        value={registerForm.phone}
-                        onChange={(e) => setRegisterForm({...registerForm, phone: e.target.value})}
-                        variants={inputVariants}
-                        whileFocus="focus"
-                        animate="blur"
-                      />
-                    </motion.div>
-                    
-                    <motion.div 
-                      className="form-group"
-                      whileHover={{ x: 5 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <span className="input-icon">🔒</span>
-                      <motion.input
-                        type={showPassword ? 'text' : 'password'}
-                        name="password"
-                        placeholder="Password"
-                        value={registerForm.password}
-                        onChange={(e) => setRegisterForm({...registerForm, password: e.target.value})}
-                        variants={inputVariants}
-                        whileFocus="focus"
-                        animate="blur"
-                        required
-                      />
-                    </motion.div>
-                    
-                    <motion.div 
-                      className="form-group"
-                      whileHover={{ x: 5 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <span className="input-icon">🔒</span>
-                      <motion.input
-                        type={showPassword ? 'text' : 'password'}
-                        name="confirmPassword"
-                        placeholder="Confirm Password"
-                        value={registerForm.confirmPassword}
-                        onChange={(e) => setRegisterForm({...registerForm, confirmPassword: e.target.value})}
-                        variants={inputVariants}
-                        whileFocus="focus"
-                        animate="blur"
-                        required
-                      />
-                    </motion.div>
-                    
-                    <motion.button 
-                      type="submit" 
-                      className="auth-submit-btn"
-                      variants={buttonVariants}
-                      whileHover="hover"
-                      whileTap="tap"
-                      animate={loading ? "loading" : ""}
-                      disabled={loading}
-                    >
-                      {loading ? (
-                        <motion.div
-                          animate={{ rotate: 360 }}
-                          transition={{ repeat: Infinity, duration: 1 }}
-                          style={{ display: 'inline-block' }}
-                        >
-                          ⚡
-                        </motion.div>
-                      ) : 'Create Account'}
-                    </motion.button>
-                  </motion.form>
-                )}
-              </AnimatePresence>
-              
-              <motion.div 
-                className="auth-footer"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.3 }}
-              >
-                {isLogin ? (
-                  <p>
-                    Don't have an account?{' '}
-                    <motion.button 
-                      type="button" 
-                      onClick={() => setIsLogin(false)} 
-                      className="switch-auth"
-                      whileHover={{ scale: 1.05, x: 3 }}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      Sign up
-                    </motion.button>
+                  <p>Don't have an account?{' '}
+                    <button type="button" className="switch-auth" onClick={() => switchTo(false)}>Sign up</button>
                   </p>
                 ) : (
-                  <p>
-                    Already have an account?{' '}
-                    <motion.button 
-                      type="button" 
-                      onClick={() => setIsLogin(true)} 
-                      className="switch-auth"
-                      whileHover={{ scale: 1.05, x: 3 }}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      Sign in
-                    </motion.button>
+                  <p>Already have an account?{' '}
+                    <button type="button" className="switch-auth" onClick={() => switchTo(true)}>Sign in</button>
                   </p>
                 )}
-              </motion.div>
+              </div>
             </div>
           </motion.div>
         </motion.div>

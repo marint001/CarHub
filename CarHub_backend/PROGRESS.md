@@ -1,6 +1,6 @@
 # CarHub Progress Tracker
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 Legend: [x] done and verified · [~] partially done / has known issues · [ ] not started
 
@@ -48,9 +48,12 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 - [x] Pay deposit (2026-12-20): `POST /api/cars/orders/<id>/pay-deposit/` with `{"method": "qr_code" or "card"}`; assigns an exactly matching available unit (oldest first, locked with `select_for_update`) or creates an `on_order` unit; one deposit per order. Staff cash deposit: add a `deposit`/`cash` Payment in the order admin. Code in `cars/deposit.py`. Tested in Postman and admin (in-stock and on-order paths).
 - [x] Unpaid orders expire after 7 days (2026-12-20): new `expired` status (migration 0020), checked when someone tries to pay (API and admin); an expired order cannot be paid. Tested.
 - [ ] Stage payments for on-order cars (shipped, arrived at port): designed later
-- [ ] Final payment in store
+- [x] Final payment in store (2026-12-22): part payments allowed; paid in full -> order completed, units sold; needs delivery fee set and cars arrived
+- [x] Delivery (2026-12-22): customer asks at checkout, staff set fee/status/date/driver; delivery status column and filter on orders
 - [ ] Cancel by customer / by shop (refund)
-- [ ] Customer order list/detail endpoints
+- [x] Customer order list/detail endpoints (2026-12-21): `GET /api/cars/orders/`, `GET /api/cars/orders/<id>/`
+- [x] Accessories in cart and orders, with stock (2026-12-22)
+- [x] Supplier and Purchase; receiving adds stock (2026-12-22)
 - [ ] Used-car and import flows
 
 ## 6. Used Cars

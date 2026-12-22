@@ -21,7 +21,12 @@ import {
   FaRuler,
   FaWrench,
   FaPlug,
-  FaBolt
+  FaBolt,
+  FaTruck,
+  FaBoxOpen,
+  FaHandshake,
+  FaTools,
+  FaCarSide,
 } from 'react-icons/fa';
 import { useAuth } from '../../../context/AuthContext';
 import { getResources } from '../services/crud';
@@ -36,6 +41,7 @@ const RESOURCE_ICONS = {
   'model-exhausts': <FaPlug />, 'model-wheel-packages': <FaCircle />, 'model-colors': <FaPalette />,
   'model-features': <FaListUl />, 'model-specs': <FaRuler />, 'model-images': <FaImage />,
   'accessories': <FaBolt />, 'accessory-images': <FaImage />, 'accessory-compatibility': <FaLayerGroup />,
+  'deliveries': <FaTruck />, 'suppliers': <FaBoxOpen />, 'purchases': <FaBoxOpen />, 'purchase-items': <FaListUl />, 'referral-codes': <FaHandshake />, 'service-types': <FaTools />, 'order-accessories': <FaShoppingCart />,
 };
 
 const Sidebar = ({ sidebarOpen, setSidebarOpen, collapsed }) => {
@@ -55,8 +61,12 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, collapsed }) => {
     { path: '/admin/cars', icon: <FaCar />, label: 'Cars' },
     { path: '/admin/orders', icon: <FaShoppingCart />, label: 'Orders' },
     { path: '/admin/units', icon: <FaLayerGroup />, label: 'Car Units' },
+    { path: '/admin/service', icon: <FaTools />, label: 'Service jobs' },
+    { path: '/admin/customer-cars', icon: <FaCarSide />, label: 'Customer cars' },
+    { path: '/admin/warranty', icon: <FaShieldAlt />, label: 'Warranty claims' },
     { path: '/admin/leads', icon: <FaEnvelope />, label: 'Leads' },
     { path: '/admin/reports', icon: <FaChartLine />, label: 'Reports' },
+    { path: '/admin/commissions', icon: <FaHandshake />, label: 'Commissions' },
     { path: '/admin/settings', icon: <FaCog />, label: 'Settings' },
   ];
 

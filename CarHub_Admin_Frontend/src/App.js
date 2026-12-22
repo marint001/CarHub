@@ -13,6 +13,7 @@ import CarForm from './components/admin/Cars/CarForm';
 import CarDetail from './components/admin/Cars/CarDetail'; // Import CarDetail
 import OrderList from './components/admin/Orders/OrderList';
 import OrderDetail from './components/admin/Orders/OrderDetail';
+import OrderNew from './components/admin/Orders/OrderNew';
 import DataList from './components/admin/Data/DataList';
 import DataForm from './components/admin/Data/DataForm';
 import UnitList from './components/admin/Units/UnitList';
@@ -20,6 +21,11 @@ import UnitForm from './components/admin/Units/UnitForm';
 import LeadList from './components/admin/Leads/LeadList';
 import LeadDetails from './components/admin/Leads/LeadDetails';
 import Reports from './components/admin/Reports/Reports';
+import CommissionList from './components/admin/Commissions/CommissionList';
+import ServiceJobs from './components/admin/Service/ServiceJobs';
+import ServiceJobDetail from './components/admin/Service/ServiceJobDetail';
+import CustomerCars from './components/admin/Service/CustomerCars';
+import WarrantyClaims from './components/admin/Service/WarrantyClaims';
 import NotificationsPage from './components/admin/Notifications/NotificationsPage';
 import AdminSettings from './components/admin/Settings/AdminSettings';
 import ProtectedRoute from './components/common/ProtectedRoute';
@@ -47,6 +53,7 @@ function App() {
               <Route path="cars/edit/:id" element={<CarForm />} />
               <Route path="cars/:id" element={<CarDetail />} /> {/* Add this route */}
               <Route path="orders" element={<OrderList />} />
+              <Route path="orders/new" element={<OrderNew />} />
               <Route path="orders/:id" element={<OrderDetail />} />
               <Route path="units" element={<UnitList />} />
               <Route path="units/new" element={<UnitForm />} />
@@ -57,6 +64,11 @@ function App() {
               <Route path="leads" element={<LeadList />} />
               <Route path="leads/:id" element={<LeadDetails />} />
               <Route path="reports" element={<Reports />} />
+              <Route path="commissions" element={<CommissionList />} />
+              <Route path="service" element={<ServiceJobs />} />
+              <Route path="service/:id" element={<ServiceJobDetail />} />
+              <Route path="customer-cars" element={<CustomerCars />} />
+              <Route path="warranty" element={<WarrantyClaims />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="settings" element={<AdminSettings />} />
             </Route>

@@ -6,15 +6,16 @@ import WhyChooseUs from '../components/WhyChooseUs';
 import Testimonials from '../components/Testimonials';
 import BrandShowcase from '../components/BrandShowcase';
 import NewsletterSignup from '../components/NewsletterSignup';
-import { useLoad, getNewCars, getUsedCars } from '../services/catalog';
+import { useLoad, getNewCars, getUsedCars, getStockCars } from '../services/catalog';
 
+// new car models (kind 'new'), used cars ('used') and the exact cars on the lot ('stock')
 const loadAll = async () => {
-  const [n, u] = await Promise.all([getNewCars(), getUsedCars()]);
-  return [...n, ...u];
+  const [n, u, st] = await Promise.all([getNewCars(), getUsedCars(), getStockCars()]);
+  return [...st, ...n, ...u];
 };
 
 const HomePage = () => {
-  const { data, loading, error } = useLoad('all', loadAll);
+  const { data, loading, error } = useLoad('home', loadAll);
   return (
     <>
       <HeroSlider />

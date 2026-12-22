@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../context/CartContext';
 import DataState from './DataState';
+import FitsThisCar from './FitsThisCar';
+import InStockForModel from './InStockForModel';
 import { useLoad, getNewCar, getUsedCar, calculatePrice, money } from '../services/catalog';
 
 // Cheapest option first = what the backend picks when nothing is chosen.
@@ -89,6 +91,7 @@ const CarDetailPage = ({ used = false }) => {
   const totalPrice = !used && livePrice != null ? livePrice : basePrice;
   const images = car.images && car.images.length ? car.images : [car.image];
   const selectedColor = o?.colors?.find((c) => c.id === selection.color_id);
+  const selectedEngine = o?.engines?.find((e) => e.id === selection.engine_id);
 
   const setOpt = (key, value) => setSelection((s) => ({ ...s, [key]: value }));
 
@@ -171,11 +174,13 @@ const CarDetailPage = ({ used = false }) => {
               <>
                 <div className="quick-spec"><span className="spec-icon">🛣️</span><div><div className="spec-value">{car.mileage || 'N/A'}</div><div className="spec-label">Mileage</div></div></div>
                 <div className="spec-divider"></div>
-                <div className="quick-spec"><span className="spec-icon">⚙️</span><div><div className="spec-value">{car.horsepower || 'N/A'}</div><div className="spec-label">Transmission</div></div></div>
+                <div className="quick-spec"><span className="spec-icon">⚙️</span><div><div className="spec-value">{car.transmission || 'N/A'}</div><div className="spec-label">Transmission</div></div></div>
               </>
             ) : (
               <>
-                <div className="quick-spec"><span className="spec-icon">🚙</span><div><div className="spec-value">{car.horsepower || 'N/A'}</div><div className="spec-label">Drive</div></div></div>
+                <div className="quick-spec"><span className="spec-icon">⚡</span><div><div className="spec-value">{selectedEngine?.horsepower ? `${selectedEngine.horsepower} hp` : car.horsepower || 'N/A'}</div><div className="spec-label">Horsepower</div></div></div>
+                <div className="spec-divider"></div>
+                <div className="quick-spec"><span className="spec-icon">🚙</span><div><div className="spec-value">{car.drive || 'N/A'}</div><div className="spec-label">Drive</div></div></div>
                 <div className="spec-divider"></div>
                 <div className="quick-spec"><span className="spec-icon">💺</span><div><div className="spec-value">{car.seats || 'N/A'}</div><div className="spec-label">Seats</div></div></div>
               </>
@@ -186,7 +191,6 @@ const CarDetailPage = ({ used = false }) => {
             <button className="add-to-cart-btn-detail" onClick={handleAddToCart} disabled={adding}>🛒 Add to Cart - ${Number(totalPrice).toLocaleString()}</button>
             <button className="finance-btn-detail" onClick={() => { setLoanAmount(Math.min(300000, Math.max(10000, Math.round(totalPrice / 1000) * 1000))); setShowFinanceCalculator(true); }}>💰 Finance</button>
           </div>
-          {used && <p style={{ fontSize: 12, color: '#888' }}>Used cars can't be ordered online yet. Add to cart to save it, then contact us.</p>}
           {priceError && <p style={{ fontSize: 12, color: '#e63946' }}>{priceError}</p>}
 
           <div className="detail-tabs">
@@ -205,13 +209,14 @@ const CarDetailPage = ({ used = false }) => {
                 {used ? (
                   <>
                     <p>Mileage: {car.mileage || 'N/A'}</p>
-                    <p>Transmission: {car.horsepower || 'N/A'}</p>
+                    <p>Transmission: {car.transmission || 'N/A'}</p>
                     <p>Fuel: {car.category}</p>
                     <p>Condition: {car.condition || 'N/A'}</p>
                   </>
                 ) : (
                   <>
-                    <p>Drive: {car.horsepower || 'N/A'}</p>
+                    <p>Drive: {car.drive || 'N/A'}</p>
+                    {car.horsepower && <p>Horsepower: {car.horsepower}</p>}
                     <p>Seats: {car.seats || 'N/A'}</p>
                     {car.fuelTank ? <p>Fuel tank: {car.fuelTank} L</p> : null}
                     {car.specs && <p>Exterior (L×W×H): {car.specs.exterior_length} × {car.specs.exterior_width} × {car.specs.exterior_height}</p>}
@@ -235,6 +240,8 @@ const CarDetailPage = ({ used = false }) => {
         </div>
       </div>
 
+      {!used && <InStockForModel carModelId={car.id} />}
+
       {!used && o && (
         <div className="customize-panel-compact">
           <h3>🎨 Customize Your {car.name}</h3>
@@ -245,7 +252,7 @@ const CarDetailPage = ({ used = false }) => {
           </div>
 
           <div className="customize-row">
-            <Group label="Engine" list={o.engines} selKey="engine_id" render={(e) => <span>{e.name}</span>} />
+            <Group label="Engine" list={o.engines} selKey="engine_id" render={(e) => (<><span>{e.name}</span>{e.horsepower ? <span className="chip-style">{e.horsepower} hp{e.fuel_type ? ` · ${e.fuel_type}` : ''}</span> : null}</>)} />
             <Group label="Transmission" list={o.transmissions} selKey="transmission_id" render={(t) => <span>{t.name}</span>} />
           </div>
 
@@ -280,6 +287,8 @@ const CarDetailPage = ({ used = false }) => {
         </div>
       )}
 
+      <FitsThisCar carId={car.id} used={used} />
+
       {showFinanceCalculator && (
         <div className="finance-modal" onClick={() => setShowFinanceCalculator(false)}>
           <div className="finance-modal-content" onClick={(e) => e.stopPropagation()}>
@@ -292,7 +301,8 @@ const CarDetailPage = ({ used = false }) => {
                 <div className="input-group"><label>Interest Rate</label><input type="range" min="0" max="15" step="0.1" value={interestRate} onChange={(e) => setInterestRate(Number(e.target.value))} /><span>{interestRate}%</span></div>
               </div>
               <div className="calculator-result"><div className="result-item"><span>Monthly Payment</span><strong>${calculateMonthlyPayment().toFixed(2)}</strong></div></div>
-              <button className="apply-finance">Apply for Financing →</button>
+              <p style={{ fontSize: 12, color: '#888' }}>This is an estimate only. Ask our staff about financing.</p>
+              <button className="apply-finance" onClick={() => navigate('/contact')}>Contact us about financing →</button>
             </div>
           </div>
         </div>

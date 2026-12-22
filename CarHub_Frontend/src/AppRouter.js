@@ -19,6 +19,8 @@ import { useLoad, getNewCars, getUsedCars } from './services/catalog';
 import SettingsPage from './components/SettingsPage';
 import MyPurchasesPage from './components/MyPurchasesPage';
 import MyVehiclesPage from './components/MyVehiclesPage';
+import OrderDetailPage from './components/OrderDetailPage';
+import StockCarPage from './components/StockCarPage';
 
 // These pages load their cars from the backend.
 const NewCarsWrapper = () => {
@@ -51,15 +53,15 @@ function AppRouter() {
               <Route path="/used-cars" element={<UsedCarsWrapper />} />
               <Route path="/car/:id" element={<CarDetailPage />} />
               <Route path="/used-car/:id" element={<CarDetailPage used />} />
-              <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/stock/:unitId" element={<StockCarPage />} />
+              <Route path="/checkout/*" element={<CheckoutPage />} />
               <Route path="/compare" element={<CompareWrapper />} />
               <Route path="/accessories" element={<AccessoriesPage />} />
               <Route path="/features" element={<Features />} />
               <Route path="/contact" element={<Contact />} />
-              <Route path="/checkout/:step?" element={<CheckoutPage />} />
-              <Route path="/checkout/success" element={<CheckoutPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/purchases" element={<MyPurchasesPage />} />
+              <Route path="/purchases/:id" element={<OrderDetailPage />} />
               <Route path="/my-vehicles" element={<MyVehiclesPage />} />
             </Routes>
             <Footer />

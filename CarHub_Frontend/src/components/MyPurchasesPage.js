@@ -1,309 +1,178 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { useAuth } from '../context/AuthContext';
+import { errorMessage } from '../services/api';
+import { money, shortDate } from '../services/catalog';
+import { getOrders, statusLabel, STATUS_COLORS, DELIVERY_LABELS } from '../services/orders';
 
-const MyPurchasesPage = ({ onBack }) => {
+// Tabs on top of the list. The value is sent to the backend as ?status=
+const TABS = [
+  { value: '', label: 'All orders' },
+  { value: 'pending_deposit', label: 'Waiting for deposit' },
+  { value: 'reserved', label: 'Reserved' },
+  { value: 'ready_for_pickup', label: 'Ready for pickup' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled_by_customer', label: 'Cancelled by you' },
+  { value: 'cancelled_by_shop', label: 'Cancelled by the shop' },
+  { value: 'expired', label: 'Expired' },
+];
+
+export const StatusBadge = ({ status }) => (
+  <span className="order-status" style={{ background: STATUS_COLORS[status] || '#888', color: '#fff', padding: '4px 10px', borderRadius: 12, fontSize: 13 }}>
+    {statusLabel(status)}
+  </span>
+);
+
+const MyPurchasesPage = () => {
+  const navigate = useNavigate();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const [status, setStatus] = useState('');
   const [orders, setOrders] = useState([]);
-  const [filter, setFilter] = useState('all');
-  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  // Load orders from localStorage
-  useEffect(() => {
-    const savedOrders = localStorage.getItem('orderHistory');
-    if (savedOrders) {
-      setOrders(JSON.parse(savedOrders));
-    } else {
-      // Demo orders for展示
-      const demoOrders = [
-        {
-          id: 'ORD1700000000001',
-          date: '2024-06-15',
-          time: '14:30:22',
-          status: 'delivered',
-          deliveryDate: '2024-06-20',
-          trackingNumber: 'TRK123456789',
-          total: 89500,
-          paymentMethod: 'card',
-          deliveryMethod: 'delivery',
-          items: [
-            { id: 1, name: 'Tesla Model S Plaid', type: 'car', brand: 'Tesla', price: 85000, quantity: 1, image: 'https://images.unsplash.com/photo-1617788138017-80ad40651399?w=200' },
-            { id: 101, name: 'Floor Mats', type: 'accessory', brand: 'AutoStyle', price: 150, quantity: 2, icon: '🧩' },
-            { id: 102, name: 'Dash Cam', type: 'accessory', brand: 'SafeDrive', price: 300, quantity: 1, icon: '📹' }
-          ],
-          shippingAddress: {
-            firstName: 'John',
-            lastName: 'Doe',
-            address: '123 Main St',
-            city: 'Phnom Penh',
-            zipCode: '120101',
-            country: 'Cambodia'
-          }
-        },
-        {
-          id: 'ORD1700000000002',
-          date: '2024-06-10',
-          time: '09:15:47',
-          status: 'shipped',
-          deliveryDate: '2024-06-18',
-          trackingNumber: 'TRK987654321',
-          total: 250000,
-          paymentMethod: 'paypal',
-          deliveryMethod: 'delivery',
-          items: [
-            { id: 2, name: 'Porsche 911 Turbo S', type: 'car', brand: 'Porsche', price: 250000, quantity: 1, image: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=200' }
-          ],
-          shippingAddress: {
-            firstName: 'John',
-            lastName: 'Doe',
-            address: '123 Main St',
-            city: 'Phnom Penh',
-            zipCode: '120101',
-            country: 'Cambodia'
-          }
-        },
-        {
-          id: 'ORD1700000000003',
-          date: '2024-06-05',
-          time: '16:45:12',
-          status: 'processing',
-          deliveryDate: '2024-06-25',
-          trackingNumber: null,
-          total: 54000,
-          paymentMethod: 'cod',
-          deliveryMethod: 'pickup',
-          items: [
-            { id: 201, name: 'Wireless Charger', type: 'accessory', brand: 'ChargeFast', price: 49, quantity: 2, icon: '🔋' },
-            { id: 202, name: 'Car Air Freshener', type: 'accessory', brand: 'FreshAir', price: 19, quantity: 3, icon: '🌿' },
-            { id: 203, name: 'Roof Rack', type: 'accessory', brand: 'AeroTech', price: 500, quantity: 1, icon: '🎒' }
-          ],
-          shippingAddress: {
-            firstName: 'John',
-            lastName: 'Doe',
-            address: '123 Main St',
-            city: 'Phnom Penh',
-            zipCode: '120101',
-            country: 'Cambodia'
-          }
-        }
-      ];
-      setOrders(demoOrders);
-      localStorage.setItem('orderHistory', JSON.stringify(demoOrders));
+  // Load one page of orders. page 1 replaces the list, later pages are added to it.
+  const load = useCallback(async (pageNo, statusValue) => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await getOrders(pageNo, statusValue);
+      setOrders((prev) => (pageNo === 1 ? data.results : [...prev, ...data.results]));
+      setCount(data.count);
+      setHasMore(!!data.next);
+      setPage(pageNo);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not load your orders'));
+    } finally {
+      setLoading(false);
     }
   }, []);
 
-  const getStatusBadge = (status) => {
-    switch(status) {
-      case 'delivered':
-        return { class: 'status-delivered', text: '✓ Delivered', icon: '✅' };
-      case 'shipped':
-        return { class: 'status-shipped', text: '🚚 Shipped', icon: '📦' };
-      case 'processing':
-        return { class: 'status-processing', text: '⏳ Processing', icon: '⚙️' };
-      case 'cancelled':
-        return { class: 'status-cancelled', text: '✗ Cancelled', icon: '❌' };
-      default:
-        return { class: 'status-pending', text: '⏱️ Pending', icon: '🕐' };
-    }
-  };
+  useEffect(() => {
+    if (isAuthenticated) load(1, status);
+  }, [isAuthenticated, status, load]);
 
-  const getDeliveryStatus = (status, deliveryDate) => {
-    if (status === 'delivered') return 'Delivered';
-    if (status === 'shipped') return 'In Transit';
-    if (status === 'processing') return 'Preparing';
-    return 'Pending';
-  };
-
-  const formatDate = (dateString) => {
-    const options = { year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString(undefined, options);
-  };
-
-  const filteredOrders = orders.filter(order => {
-    if (filter === 'all') return true;
-    return order.status === filter;
-  });
-
-  const stats = {
-    total: orders.length,
-    delivered: orders.filter(o => o.status === 'delivered').length,
-    shipped: orders.filter(o => o.status === 'shipped').length,
-    processing: orders.filter(o => o.status === 'processing').length,
-    totalSpent: orders.reduce((sum, order) => sum + order.total, 0)
-  };
+  if (!authLoading && !isAuthenticated) {
+    return (
+      <div className="purchases-page">
+        <div className="purchases-container">
+          <div className="no-orders">
+            <span>🔒</span>
+            <h3>Please sign in to see your orders</h3>
+            <button className="shop-now-btn" onClick={() => window.dispatchEvent(new Event('carhub:login'))}>Sign in</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="purchases-page">
       <div className="purchases-container">
-        {/* Header */}
         <div className="purchases-header">
-          <button className="back-btn" onClick={onBack}>
-            ← Back
-          </button>
+          <button className="back-btn" onClick={() => navigate(-1)}>← Back</button>
           <h1>My Purchases</h1>
           <div className="header-stats">
             <div className="header-stat">
-              <span className="stat-number">{stats.total}</span>
+              <span className="stat-number">{count}</span>
               <span className="stat-label">Orders</span>
             </div>
-            <div className="header-stat">
-              <span className="stat-number">${stats.totalSpent.toLocaleString()}</span>
-              <span className="stat-label">Total Spent</span>
-            </div>
           </div>
         </div>
 
-        {/* Stats Cards */}
-        <div className="purchases-stats">
-          <div className="stat-card" onClick={() => setFilter('all')}>
-            <div className="stat-icon">📦</div>
-            <div className="stat-info">
-              <div className="stat-number">{stats.total}</div>
-              <div className="stat-label">Total Orders</div>
-            </div>
-          </div>
-          <div className="stat-card" onClick={() => setFilter('processing')}>
-            <div className="stat-icon">⚙️</div>
-            <div className="stat-info">
-              <div className="stat-number">{stats.processing}</div>
-              <div className="stat-label">Processing</div>
-            </div>
-          </div>
-          <div className="stat-card" onClick={() => setFilter('shipped')}>
-            <div className="stat-icon">🚚</div>
-            <div className="stat-info">
-              <div className="stat-number">{stats.shipped}</div>
-              <div className="stat-label">Shipped</div>
-            </div>
-          </div>
-          <div className="stat-card" onClick={() => setFilter('delivered')}>
-            <div className="stat-icon">✅</div>
-            <div className="stat-info">
-              <div className="stat-number">{stats.delivered}</div>
-              <div className="stat-label">Delivered</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Filter Tabs */}
         <div className="purchases-filters">
-          <button className={`filter-btn ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>All Orders</button>
-          <button className={`filter-btn ${filter === 'processing' ? 'active' : ''}`} onClick={() => setFilter('processing')}>Processing</button>
-          <button className={`filter-btn ${filter === 'shipped' ? 'active' : ''}`} onClick={() => setFilter('shipped')}>Shipped</button>
-          <button className={`filter-btn ${filter === 'delivered' ? 'active' : ''}`} onClick={() => setFilter('delivered')}>Delivered</button>
+          {TABS.map((t) => (
+            <button key={t.value} className={`filter-btn ${status === t.value ? 'active' : ''}`} onClick={() => setStatus(t.value)}>
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {/* Orders List */}
+        {error && <div style={{ color: '#e63946', margin: '12px 0' }}>{error}</div>}
+
         <div className="orders-list">
-          {filteredOrders.length === 0 ? (
+          {!loading && orders.length === 0 && !error ? (
             <div className="no-orders">
               <span>📦</span>
               <h3>No orders found</h3>
-              <p>You haven't placed any orders yet</p>
-              <button className="shop-now-btn" onClick={() => window.location.href = '/CarHUB'}>
-                Start Shopping →
-              </button>
+              <p>{status ? 'No orders with this status.' : "You haven't placed any orders yet."}</p>
+              <button className="shop-now-btn" onClick={() => navigate('/new-cars')}>Start Shopping →</button>
             </div>
           ) : (
-            filteredOrders.map((order) => (
-              <motion.div
-                key={order.id}
-                className="order-card"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                whileHover={{ y: -2 }}
-              >
-                {/* Order Header */}
-                <div className="order-header">
-                  <div className="order-info">
-                    <span className="order-number">#{order.id}</span>
-                    <span className="order-date">{formatDate(order.date)} at {order.time}</span>
+            orders.map((order) => {
+              // every car in the order (new and used); older backend versions only sent first_car
+              const cars = order.cars || (order.first_car ? [{ kind: 'new', car: order.first_car.car, thumbnail: order.first_car.thumbnail, price: order.first_car.price }] : []);
+              return (
+                <motion.div
+                  key={order.id}
+                  className="order-card"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  whileHover={{ y: -2 }}
+                  onClick={() => navigate(`/purchases/${order.id}`)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="order-header">
+                    <div className="order-info">
+                      <span className="order-number">#{order.id}</span>
+                      <span className="order-date">{shortDate(order.created_at)}</span>
+                    </div>
+                    <StatusBadge status={order.status} />
                   </div>
-                  <div className={`order-status ${getStatusBadge(order.status).class}`}>
-                    {getStatusBadge(order.status).icon} {getStatusBadge(order.status).text}
-                  </div>
-                </div>
 
-                {/* Order Items */}
-                <div className="order-items">
-                  {order.items.map((item, idx) => (
-                    <div key={idx} className="order-item">
-                      {item.type === 'car' ? (
-                        <img src={item.image} alt={item.name} className="item-image" />
-                      ) : (
-                        <div className="item-icon">{item.icon}</div>
-                      )}
-                      <div className="item-details">
-                        <h4>{item.name}</h4>
-                        <p>{item.brand}</p>
-                        <div className="item-meta">
-                          <span>Qty: {item.quantity}</span>
-                          <span>${item.price.toLocaleString()}</span>
+                  <div className="order-items">
+                    {cars.map((c, i) => (
+                      <div key={i} className="order-item">
+                        {c.thumbnail ? <img src={c.thumbnail} alt={c.car} className="item-image" /> : <div className="item-icon">🚗</div>}
+                        <div className="item-details">
+                          <h4>{c.car}</h4>
+                          <div className="item-meta">
+                            <span>{c.kind === 'used' ? 'Used car' : 'New car'}</span>
+                            {c.price && <span>{money(c.price)}</span>}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                    {order.accessory_count > 0 && (
+                      <div className="order-item">
+                        <div className="item-icon">🧰</div>
+                        <div className="item-details">
+                          <h4>{order.accessory_count} accessor{order.accessory_count > 1 ? 'ies' : 'y'}</h4>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
-                {/* Order Details */}
-                <div className="order-details">
-                  <div className="detail-row">
-                    <span>Total Amount:</span>
-                    <strong>${order.total.toLocaleString()}</strong>
-                  </div>
-                  <div className="detail-row">
-                    <span>Payment Method:</span>
-                    <span>
-                      {order.paymentMethod === 'card' && '💳 Credit Card'}
-                      {order.paymentMethod === 'paypal' && '📱 PayPal'}
-                      {order.paymentMethod === 'cod' && '💵 Cash on Delivery'}
-                      {order.paymentMethod === 'bank' && '🏦 Bank Transfer'}
-                    </span>
-                  </div>
-                  <div className="detail-row">
-                    <span>Delivery Method:</span>
-                    <span>{order.deliveryMethod === 'delivery' ? '🚚 Home Delivery' : '📍 Local Pickup'}</span>
-                  </div>
-                  <div className="detail-row">
-                    <span>Expected Delivery:</span>
-                    <span>{getDeliveryStatus(order.status, order.deliveryDate)} {order.deliveryDate ? `- ${formatDate(order.deliveryDate)}` : ''}</span>
-                  </div>
-                  {order.trackingNumber && (
+                  <div className="order-details">
+                    <div className="detail-row"><span>Total:</span><strong>{money(order.total_price)}</strong></div>
+                    <div className="detail-row"><span>Deposit:</span><span>{money(order.deposit_amount)}</span></div>
                     <div className="detail-row">
-                      <span>Tracking Number:</span>
-                      <span className="tracking-number">{order.trackingNumber}</span>
+                      <span>Delivery:</span>
+                      <span>{order.delivery_status ? DELIVERY_LABELS[order.delivery_status] || order.delivery_status : '📍 Pickup'}</span>
                     </div>
-                  )}
-                </div>
-
-                {/* Shipping Address */}
-                <div className="order-shipping">
-                  <div className="shipping-icon">📍</div>
-                  <div className="shipping-info">
-                    <strong>Shipping Address</strong>
-                    <p>
-                      {order.shippingAddress.firstName} {order.shippingAddress.lastName}<br />
-                      {order.shippingAddress.address}<br />
-                      {order.shippingAddress.city}, {order.shippingAddress.zipCode}<br />
-                      {order.shippingAddress.country}
-                    </p>
                   </div>
-                </div>
 
-                {/* Action Buttons */}
-                <div className="order-actions">
-                  <button className="order-btn track-btn">
-                    Track Order →
-                  </button>
-                  <button className="order-btn reorder-btn">
-                    Buy Again
-                  </button>
-                  <button className="order-btn review-btn">
-                    Write a Review
-                  </button>
-                </div>
-              </motion.div>
-            ))
+                  <div className="order-actions">
+                    <button className="order-btn track-btn">
+                      {order.status === 'pending_deposit' ? 'Pay deposit →' : 'View details →'}
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            })
           )}
         </div>
+
+        {loading && <p style={{ textAlign: 'center', color: '#888' }}>Loading…</p>}
+        {hasMore && !loading && (
+          <div style={{ textAlign: 'center', margin: 20 }}>
+            <button className="shop-now-btn" onClick={() => load(page + 1, status)}>Load more</button>
+          </div>
+        )}
       </div>
     </div>
   );

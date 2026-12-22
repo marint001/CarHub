@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../context/CartContext';
-import { useLoad, getAccessories } from '../services/catalog';
+import { useLoad, getAccessories, money } from '../services/catalog';
 
 const AccessoriesPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -10,6 +10,7 @@ const AccessoriesPage = () => {
   const [filterBrand, setFilterBrand] = useState('all');
   const [viewMode, setViewMode] = useState('grid');
   const [addedToast, setAddedToast] = useState(null);
+  const [inStockOnly, setInStockOnly] = useState(false);
   const { addToCart } = useCart();
 
   const { data: loadedAccessories } = useLoad('accessories', getAccessories);
@@ -49,31 +50,31 @@ const AccessoriesPage = () => {
         matchesPrice = item.price >= range.min && item.price <= range.max;
       }
     }
-    return matchesSearch && matchesCategory && matchesBrand && matchesPrice;
+    const matchesStock = !inStockOnly || item.inStock;
+    return matchesSearch && matchesCategory && matchesBrand && matchesPrice && matchesStock;
   });
 
-  const handleAddToCart = (item) => {
-    const cartItem = {
-      id: 'acc_' + item.id + '_' + Date.now(),
-      name: item.name,
-      brand: item.brand,
-      price: `$${item.price}`,
-      image: item.image,
-      icon: item.icon,
-      quantity: 1,
-      isAccessory: true,
-      category: item.category
-    };
-    addToCart(cartItem);
-    setAddedToast(item.name);
-    setTimeout(() => setAddedToast(null), 2000);
+  // Sends the accessory to the backend cart (asks to log in first if needed).
+  const handleAddToCart = async (item) => {
+    const ok = await addToCart(item);
+    if (ok) {
+      setAddedToast(item.name);
+      setTimeout(() => setAddedToast(null), 2000);
+    }
   };
+
+  // Small lines shown under the name: warranty, stock, installation.
+  const infoLine = (item) => [
+    item.warrantyMonths ? `🛡️ ${item.warrantyMonths}-month warranty` : 'No warranty',
+    item.inStock ? `✓ ${item.stock} in stock` : '✗ Out of stock',
+    item.needsInstall ? `🔧 Installation${Number(item.installFee) > 0 ? ` ${money(item.installFee)}` : ''}` : null,
+  ].filter(Boolean).join(' · ');
 
   // Calculate price range stats
   const priceStats = {
     min: accessories.length ? Math.min(...accessories.map(a => a.price)) : 0,
     max: accessories.length ? Math.max(...accessories.map(a => a.price)) : 0,
-    avg: Math.round(accessories.reduce((sum, a) => sum + a.price, 0) / accessories.length)
+    avg: accessories.length ? Math.round(accessories.reduce((sum, a) => sum + a.price, 0) / accessories.length) : 0
   };
 
   return (
@@ -111,7 +112,7 @@ const AccessoriesPage = () => {
             <div className="hero-stats">
               <div className="stat"><span className="stat-number">{accessories.length}+</span><span className="stat-label">Products</span></div>
               <div className="stat"><span className="stat-number">100%</span><span className="stat-label">Authentic</span></div>
-              <div className="stat"><span className="stat-number">Free</span><span className="stat-label">Shipping</span></div>
+              <div className="stat"><span className="stat-number">{accessories.filter((a) => a.inStock).length}</span><span className="stat-label">In stock</span></div>
             </div>
           </motion.div>
         </div>
@@ -153,6 +154,13 @@ const AccessoriesPage = () => {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Stock Filter */}
+              <div className="filter-group">
+                <label>
+                  <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} /> In stock only
+                </label>
               </div>
 
               {/* Price Range Filter */}
@@ -210,6 +218,7 @@ const AccessoriesPage = () => {
                   setFilterBrand('all');
                   setFilterPriceRange('all');
                   setSearchTerm('');
+                  setInStockOnly(false);
                 }}
               >
                 Reset All Filters
@@ -251,20 +260,18 @@ const AccessoriesPage = () => {
                   transition={{ delay: index * 0.03 }}
                   whileHover={{ y: -5 }}
                 >
-                  <div className="card-category">{item.category}</div>
+                  {item.code && <div className="card-category">{item.code}</div>}
                   <div className="card-icon-large">{item.image ? <img src={item.image} alt={item.name} loading="lazy" style={{ maxWidth: '100%', maxHeight: 140, objectFit: 'contain' }} /> : item.icon}</div>
                   <div className="card-content">
                     <h3>{item.name}</h3>
                     <p className="brand">{item.brand}</p>
-                    <div className="rating">
-                      <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
-                      <span className="rating-count">({item.reviews})</span>
-                    </div>
+                    <p style={{ fontSize: 12, color: '#777', margin: '4px 0' }}>{infoLine(item)}</p>
+                    {item.fits.length > 0 && <p style={{ fontSize: 12, color: '#777', margin: '4px 0' }}>Fits: {item.fits.join(', ')}</p>}
                     <p className="description">{item.description}</p>
                     <div className="price-section">
-                      <div className="price">${item.price}</div>
-                      <button className="add-to-cart" onClick={() => handleAddToCart(item)}>
-                        Add to Cart
+                      <div className="price">{money(item.price)}</div>
+                      <button className="add-to-cart" onClick={() => handleAddToCart(item)} disabled={!item.inStock}>
+                        {item.inStock ? 'Add to Cart' : 'Out of stock'}
                       </button>
                     </div>
                   </div>
@@ -288,18 +295,16 @@ const AccessoriesPage = () => {
                   <div className="list-info">
                     <div className="list-header">
                       <h4>{item.name}</h4>
-                      <span className="list-category">{item.category}</span>
                     </div>
                     <p className="list-brand">{item.brand}</p>
-                    <div className="rating">
-                      <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
-                      <span>({item.reviews})</span>
-                    </div>
+                    <p style={{ fontSize: 12, color: '#777', margin: '4px 0' }}>{infoLine(item)}</p>
                     <p className="list-description">{item.description}</p>
                   </div>
                   <div className="list-price">
-                    <div className="price">${item.price}</div>
-                    <button className="add-btn" onClick={() => handleAddToCart(item)}>Add to Cart</button>
+                    <div className="price">{money(item.price)}</div>
+                    <button className="add-btn" onClick={() => handleAddToCart(item)} disabled={!item.inStock}>
+                      {item.inStock ? 'Add to Cart' : 'Out of stock'}
+                    </button>
                   </div>
                 </motion.div>
               ))}

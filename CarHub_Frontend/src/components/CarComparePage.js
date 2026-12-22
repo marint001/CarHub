@@ -71,8 +71,8 @@ const CarComparePage = ({ cars, onViewDetails }) => {
       const prices = carsList.map(c => parseFloat(c.price.replace(/[^0-9.-]+/g, '')));
       return Math.min(...prices);
     }
-    if (spec === 'horsepower') {
-      const hp = carsList.map(c => parseInt(c.horsepower));
+    if (spec === 'hpMax') {
+      const hp = carsList.map(c => c.hpMax || 0);
       return Math.max(...hp);
     }
     if (spec === 'acceleration') {
@@ -89,7 +89,8 @@ const CarComparePage = ({ cars, onViewDetails }) => {
   const comparisonSpecs = [
     { key: 'price', label: 'Price', icon: '💰', unit: '' },
     { key: 'year', label: 'Year', icon: '📅', unit: '' },
-    { key: 'horsepower', label: 'Drive', icon: '🚙', unit: '' },
+    { key: 'hpMax', label: 'Horsepower (strongest engine)', icon: '⚡', unit: 'hp' },
+    { key: 'drive', label: 'Drive', icon: '🚙', unit: '' },
     { key: 'seats', label: 'Seats', icon: '💺', unit: '' },
     { key: 'fuelTank', label: 'Fuel tank', icon: '⛽', unit: 'L' }
   ];
@@ -265,7 +266,7 @@ const CarComparePage = ({ cars, onViewDetails }) => {
                             </div>
                             <div className="spec-item-value">
                                               {value}
-                              {spec.unit && <span className="spec-unit"> {spec.unit}</span>}
+                              {spec.unit && value !== 'N/A' && <span className="spec-unit"> {spec.unit}</span>}
                             </div>
                           </div>
                         );

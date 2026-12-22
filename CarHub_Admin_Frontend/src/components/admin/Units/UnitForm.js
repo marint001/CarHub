@@ -17,7 +17,7 @@ const UnitForm = () => {
 
   const [choices, setChoices] = useState(null);
   const [options, setOptions] = useState(null);
-  const [v, setV] = useState({ car_model: '', source: 'factory', status: 'on_order', vin: '', features: [] });
+  const [v, setV] = useState({ car_model: '', source: 'factory', status: 'on_order', vin: '', cost: '', features: [] });
   const [opt, setOpt] = useState({});
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -27,7 +27,7 @@ const UnitForm = () => {
     getUnitChoices().then(setChoices).catch(() => toast.error('Failed to load'));
     if (isEditing) {
       getUnit(id).then((u) => {
-        setV({ car_model: u.car_model, source: u.source, status: u.status, vin: u.vin || '', features: u.features });
+        setV({ car_model: u.car_model, source: u.source, status: u.status, vin: u.vin || '', cost: u.cost ?? '', features: u.features });
         setOpt(Object.fromEntries(OPTION_FIELDS.map(([k]) => [k, u[k] ?? ''])));
         setLabel(`${u.code} — ${u.car_model_label}`);
         return getUnitOptions(u.car_model).then(setOptions);
@@ -40,13 +40,13 @@ const UnitForm = () => {
     setSaving(true);
     try {
       if (isEditing) {
-        const body = { source: v.source, status: v.status, vin: v.vin || null, features: v.features };
+        const body = { source: v.source, status: v.status, vin: v.vin || null, cost: v.cost === '' ? null : v.cost, features: v.features };
         OPTION_FIELDS.forEach(([k]) => { body[k] = opt[k] || null; });
         await updateUnit(id, body);
         toast.success('Saved');
         navigate('/admin/units');
       } else {
-        const created = await createUnit({ car_model: v.car_model, source: v.source, status: v.status, vin: v.vin || null });
+        const created = await createUnit({ car_model: v.car_model, source: v.source, status: v.status, vin: v.vin || null, cost: v.cost === '' ? null : v.cost });
         toast.success('Unit created — now choose its options');
         navigate(`/admin/units/${created.id}`, { replace: true });
       }
@@ -114,6 +114,13 @@ const UnitForm = () => {
             <input type="text" maxLength="17" value={v.vin}
               onChange={(e) => setV({ ...v, vin: e.target.value.toUpperCase() })} placeholder="17 characters" />
             {err('vin')}
+          </div>
+          <div className="form-group" style={{ marginTop: 16 }}>
+            <label>Cost (what the shop paid)</label>
+            <input type="number" min="0" step="0.01" value={v.cost}
+              onChange={(e) => setV({ ...v, cost: e.target.value })}
+              placeholder="Filled from the purchase when received; type it for a factory order" />
+            {err('cost')}
           </div>
         </div>
 
