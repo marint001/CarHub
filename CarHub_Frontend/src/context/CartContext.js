@@ -7,76 +7,116 @@ const CartContext = createContext();
 
 export const useCart = () => useContext(CartContext);
 
-// The backend cart only supports NEW cars. Used cars and accessories have no
-// backend cart yet, so they stay in the browser (localStorage) and are
-// marked `local: true`.
+// The whole cart lives in the backend (GET /api/cars/cart/). It has three lists:
+//   items       = new cars (with their chosen options)
+//   used_cars   = used cars (always quantity 1)
+//   accessories = accessories (quantity can change, limited by stock)
+// Each row is turned into one shape so the sidebar and checkout can show them the same way.
+// Prices are strings from the backend; we never add them up here, the total comes from the API.
 
-const priceOf = (item) => {
-  if (item.isCustomized && item.finalPrice) return item.finalPrice;
-  if (typeof item.price === 'string') return parseFloat(item.price.replace(/[^0-9.-]+/g, '')) || 0;
-  return item.price || 0;
-};
-
-// Turn a backend cart row into the shape the sidebar / checkout already use.
-const mapServerItem = (it) => {
+const mapNewCarLine = (it) => {
   const c = it.configuration || {};
-  const details = [c.engine, c.transmission, c.color, c.wheel].filter(Boolean);
+  const details = [c.engine, c.transmission, c.brake, c.exhaust, c.color, c.wheel].filter(Boolean);
+  (c.features || []).forEach((f) => {
+    if (!f.removed) details.push(f.category ? `${f.category}: ${f.name}` : f.name);
+  });
+  const removed = (c.features || []).some((f) => f.removed);
+  // in-stock line: stock_left = identical cars still on sale
+  const stockShort = it.from_stock && it.stock_left < it.quantity;
+  if (it.from_stock) details.unshift('✓ In stock, options fixed');
   return {
-    id: `srv-${it.id}`,
-    serverId: it.id,
+    id: `new-${it.id}`,
+    lineId: it.id,
     kind: 'new',
     name: it.car,
-    brand: '',
     image: it.image || '/logo512.png',
-    price: money(it.unit_price),
+    unitPrice: it.unit_price,
+    subtotal: it.subtotal,
     quantity: it.quantity,
+    canChangeQuantity: true,
+    maxQuantity: it.from_stock ? it.stock_left : undefined,
+    fromStock: !!it.from_stock,
     details,
+    warning: removed
+      ? 'One of the chosen options is no longer offered. Remove this car and add it again.'
+      : stockShort
+        ? (it.stock_left ? `Only ${it.stock_left} left in stock. Lower the quantity.` : 'This car was just sold. Remove it from your cart.')
+        : '',
   };
 };
 
+const mapUsedCarLine = (it) => ({
+  id: `used-${it.id}`,
+  lineId: it.id,
+  kind: 'used',
+  name: it.car,
+  image: it.thumbnail || '/logo512.png',
+  unitPrice: it.price,
+  subtotal: it.price,
+  quantity: 1,
+  canChangeQuantity: false,
+  details: ['Used car', it.mileage != null ? `${Number(it.mileage).toLocaleString()} km` : null].filter(Boolean),
+  warning: it.available ? '' : 'This car was just sold to someone else. Remove it from your cart.',
+});
+
+const mapAccessoryLine = (it) => ({
+  id: `acc-${it.id}`,
+  lineId: it.id,
+  kind: 'accessory',
+  name: it.name,
+  image: it.thumbnail || null,
+  icon: it.thumbnail ? null : '🧰',
+  unitPrice: it.unit_price,
+  subtotal: it.subtotal,
+  quantity: it.quantity,
+  maxQuantity: it.stock_quantity,
+  canChangeQuantity: true,
+  details: ['Accessory'],
+  warning: it.quantity > it.stock_quantity ? `Only ${it.stock_quantity} left in stock. Lower the quantity.` : '',
+});
+
+const EMPTY = { lines: [], total: 0 };
+
 export const CartProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
-  const [serverItems, setServerItems] = useState([]);
-  const [localItems, setLocalItems] = useState(() => {
-    try {
-      // old saved carts had items without `local`; keep only used/accessory ones
-      return (JSON.parse(localStorage.getItem('cart') || '[]')).filter((i) => i.local);
-    } catch (e) {
-      return [];
-    }
-  });
+  const [cart, setCart] = useState(EMPTY);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartError, setCartError] = useState('');
   const closeTimer = useRef(null);
 
-  useEffect(() => {
-    localStorage.setItem('cart', JSON.stringify(localItems));
-  }, [localItems]);
-
+  // Load the cart from the backend and turn it into one list.
   const refreshCart = useCallback(async () => {
     if (!localStorage.getItem('carHubToken')) {
-      setServerItems([]);
+      setCart(EMPTY);
       return;
     }
     try {
       const { data } = await api.get('/api/cars/cart/');
-      setServerItems((data.items || []).map(mapServerItem));
+      setCart({
+        lines: [
+          ...(data.items || []).map(mapNewCarLine),
+          ...(data.used_cars || []).map(mapUsedCarLine),
+          ...(data.accessories || []).map(mapAccessoryLine),
+        ],
+        total: data.cart_total || 0,
+      });
     } catch (e) {
-      setServerItems([]);
+      setCart(EMPTY);
     }
   }, []);
 
-  // Reload the real cart whenever the user logs in or out.
+  // Reload the cart whenever the user logs in or out.
   useEffect(() => {
     if (isAuthenticated) refreshCart();
-    else setServerItems([]);
+    else setCart(EMPTY);
   }, [isAuthenticated, refreshCart]);
 
-  const cartItems = useMemo(() => [...serverItems, ...localItems], [serverItems, localItems]);
+  // An old version kept used cars/accessories in the browser; that data is no longer used.
+  useEffect(() => { localStorage.removeItem('cart'); }, []);
+
+  const cartItems = cart.lines;
   const cartCount = useMemo(() => cartItems.reduce((n, i) => n + i.quantity, 0), [cartItems]);
-  const cartTotal = useMemo(() => cartItems.reduce((n, i) => n + priceOf(i) * i.quantity, 0), [cartItems]);
-  // only these are sent to the backend when the order is placed
-  const serverTotal = useMemo(() => serverItems.reduce((n, i) => n + priceOf(i) * i.quantity, 0), [serverItems]);
+  const hasProblems = useMemo(() => cartItems.some((i) => i.warning), [cartItems]);
 
   const openBriefly = () => {
     setIsCartOpen(true);
@@ -84,76 +124,71 @@ export const CartProvider = ({ children }) => {
     closeTimer.current = setTimeout(() => setIsCartOpen(false), 3000);
   };
 
+  // Navbar listens for this and opens the login window.
   const askLogin = () => window.dispatchEvent(new Event('carhub:login'));
 
-  // item.kind === 'new'  -> real cart. `options` = chosen option ids (optional).
-  // anything else        -> local cart.
-  const addToCart = async (item, options = {}) => {
+  // Run one cart request, then reload the cart. Shows the backend's error message if it fails.
+  const run = async (request, fallback) => {
     setCartError('');
-    if (item.kind === 'new') {
-      if (!localStorage.getItem('carHubToken')) {
-        askLogin();
-        return false;
-      }
-      try {
-        await api.post('/api/cars/cart/add/', { car_model_id: item.id, quantity: 1, ...options });
-        await refreshCart();
-        openBriefly();
-        return true;
-      } catch (err) {
-        setCartError(errorMessage(err, 'Could not add to cart'));
-        setIsCartOpen(true);
-        return false;
-      }
+    try {
+      await request();
+      await refreshCart();
+      return true;
+    } catch (err) {
+      setCartError(errorMessage(err, fallback));
+      setIsCartOpen(true);
+      await refreshCart();
+      return false;
     }
+  };
 
-    const local = { ...item, local: true, id: item.cartId || item.id };
-    setLocalItems((prev) => {
-      const existing = prev.find((i) => i.id === local.id);
-      if (existing) return prev.map((i) => (i.id === local.id ? { ...i, quantity: i.quantity + 1 } : i));
-      return [...prev, { ...local, quantity: 1 }];
-    });
-    openBriefly();
-    return true;
+  // item.kind: 'new' | 'used' | 'accessory'. `options` = chosen option ids for a new car.
+  const addToCart = async (item, options = {}) => {
+    if (!localStorage.getItem('carHubToken')) {
+      askLogin();
+      return false;
+    }
+    let request;
+    if (item.kind === 'new') {
+      request = () => api.post('/api/cars/cart/add/', { car_model_id: item.id, quantity: 1, ...options });
+    } else if (item.kind === 'stock') {
+      // an exact car on the lot; its options are fixed by the backend
+      request = () => api.post('/api/cars/cart/stock/add/', { unit_id: item.id, quantity: options.quantity || 1 });
+    } else if (item.kind === 'used') {
+      request = () => api.post('/api/cars/cart/used-cars/add/', { used_car_id: item.id });
+    } else if (item.kind === 'accessory') {
+      request = () => api.post('/api/cars/cart/accessories/add/', { accessory_id: item.id, quantity: options.quantity || 1 });
+    } else {
+      setCartError('This item cannot be added to the cart.');
+      return false;
+    }
+    const ok = await run(request, 'Could not add to cart');
+    if (ok) openBriefly();
+    return ok;
+  };
+
+  const lineUrl = (line) => {
+    if (line.kind === 'new') return `/api/cars/cart/item/${line.lineId}`;
+    if (line.kind === 'used') return `/api/cars/cart/used-cars/${line.lineId}`;
+    return `/api/cars/cart/accessories/${line.lineId}`;
   };
 
   const removeFromCart = async (id) => {
-    const srv = serverItems.find((i) => i.id === id);
-    if (srv) {
-      try {
-        await api.delete(`/api/cars/cart/item/${srv.serverId}/remove/`);
-      } catch (err) {
-        setCartError(errorMessage(err));
-      }
-      await refreshCart();
-    } else {
-      setLocalItems((prev) => prev.filter((i) => i.id !== id));
-    }
+    const line = cartItems.find((i) => i.id === id);
+    if (!line) return false;
+    return run(() => api.delete(`${lineUrl(line)}/remove/`), 'Could not remove the item');
   };
 
   const updateQuantity = async (id, quantity) => {
+    const line = cartItems.find((i) => i.id === id);
+    if (!line || !line.canChangeQuantity) return false;
     if (quantity <= 0) return removeFromCart(id);
-    const srv = serverItems.find((i) => i.id === id);
-    if (srv) {
-      try {
-        await api.patch(`/api/cars/cart/item/${srv.serverId}/update/`, { quantity });
-      } catch (err) {
-        setCartError(errorMessage(err));
-      }
-      await refreshCart();
-    } else {
-      setLocalItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity } : i)));
-    }
+    return run(() => api.patch(`${lineUrl(line)}/update/`, { quantity }), 'Could not change the quantity');
   };
 
+  // The backend clears all three lists at once.
   const clearCart = async () => {
-    if (serverItems.length) {
-      try {
-        await api.delete('/api/cars/cart/clear/');
-      } catch (e) { /* ignore */ }
-    }
-    setServerItems([]);
-    setLocalItems([]);
+    if (cartItems.length) await run(() => api.delete('/api/cars/cart/clear/'), 'Could not clear the cart');
   };
 
   const toggleCart = () => setIsCartOpen((o) => !o);
@@ -162,10 +197,9 @@ export const CartProvider = ({ children }) => {
     <CartContext.Provider value={{
       cartItems,
       cartCount,
-      cartTotal,
-      serverItems,
-      serverTotal,
-      localItems,
+      cartTotal: cart.total,
+      cartTotalText: money(cart.total),
+      hasProblems,
       cartError,
       isCartOpen,
       addToCart,

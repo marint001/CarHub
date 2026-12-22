@@ -22,6 +22,8 @@ const toUser = (profile) => ({
   email: profile.email,
   phone: profile.phone,
   address: profile.address,
+  gender: profile.gender,
+  memberSince: profile.member_since,
   avatar: avatarFor(profile.username),
 });
 
@@ -73,11 +75,34 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (username, email, password, phone) => {
     try {
-      await api.post('/api/accounts/register/', { username, email, password, phone: phone || '' });
+      // The backend refuses an empty phone (""), so only send it when one was typed.
+      await api.post('/api/accounts/register/', { username, email, password, ...(phone ? { phone } : {}) });
     } catch (err) {
       throw new Error(errorMessage(err, 'Registration failed'));
     }
     return login(username, password);
+  };
+
+  // PATCH /api/accounts/me/ with only the fields that changed: { email?, phone?, address?, gender? }
+  const updateProfile = async (changes) => {
+    try {
+      const { data } = await api.patch('/api/accounts/me/', changes);
+      const u = toUser(data);
+      localStorage.setItem('carHubUser', JSON.stringify(u));
+      setUser(u);
+      return u;
+    } catch (err) {
+      throw new Error(errorMessage(err, 'Could not save your details'));
+    }
+  };
+
+  // The login token stays valid after the change, so the user stays signed in.
+  const changePassword = async (currentPassword, newPassword) => {
+    try {
+      await api.post('/api/accounts/change-password/', { current_password: currentPassword, new_password: newPassword });
+    } catch (err) {
+      throw new Error(errorMessage(err, 'Could not change the password'));
+    }
   };
 
   const logout = () => {
@@ -90,7 +115,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated, loading, login, register, logout, updateProfile, changePassword }}>
       {children}
     </AuthContext.Provider>
   );

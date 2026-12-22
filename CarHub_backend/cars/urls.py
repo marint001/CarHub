@@ -4,7 +4,7 @@ from .staff_crud import RESOURCES, make_viewset, crud_index
 from . import reports
 from . import service_views as sv
 from .staff_views import StaffUsedCarViewSet, StaffOrderViewSet, used_car_options, site_settings, dashboard_stats, StaffUnitViewSet, unit_options, unit_choices, order_item_assign_unit, order_item_suggestions, order_add_payment, payment_delete, purchase_receive, purchase_cancel, order_add_used_car, order_used_car_delete, StaffCommissionViewSet, StaffCustomerViewSet, order_create_walk_in, order_cancel
-from .views import (accessory_detail, accessory_list, car_detail, car_list, calculate_configuration, add_to_cart, clear_cart, place_order, remove_cart_item, view_cart, update_cart_quantity,
+from .views import (add_stock_car_to_cart, stock_list, stock_detail, accessory_detail, accessory_list, car_detail, car_list, calculate_configuration, add_to_cart, clear_cart, place_order, remove_cart_item, view_cart, update_cart_quantity,
                     used_car_list, used_car_detail, pay_order_deposit, my_orders, my_order_detail, cancel_my_order,
                     add_accessory_to_cart, update_cart_accessory, remove_cart_accessory,
                     add_used_car_to_cart, remove_cart_used_car, my_referral, check_referral)
@@ -65,6 +65,9 @@ urlpatterns = [
     path('cart/accessories/<int:line_id>/update/', update_cart_accessory),
     path('cart/accessories/<int:line_id>/remove/', remove_cart_accessory),
     path('cart/used-cars/add/', add_used_car_to_cart),
+    path('cart/stock/add/', add_stock_car_to_cart),
+    path('stock/', stock_list),
+    path('stock/<int:unit_id>/', stock_detail),
     path('cart/used-cars/<int:line_id>/remove/', remove_cart_used_car),
     path('used-cars/', used_car_list),
     path('used-cars/<int:pk>/', used_car_detail),

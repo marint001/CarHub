@@ -1,7 +1,7 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Count, Max, Min, Q, Sum
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -12,8 +12,9 @@ from django.shortcuts import get_object_or_404
 
 from .models import (Accessory, CarModel, CarModelEngine, CarModelFeature, FeatureCategory, CarModelWheelPackage, CarModelTransmission, CarModelBrake, CarModelExhaust, CarModelColor,
                     Cart, CartItem, CartItemConfiguration, CartItemFeature, Order, OrderItem, SiteSettings, UsedCar, CartAccessory, OrderAccessory, Delivery,
-                    CartUsedCar, OrderUsedCar)
-from .serializers import    (AccessorySerializer, CarDetailSerializer, CarListSerializer, CarConfigurationSerializer, AddToCartSerializer, CartItemSerializer, UpdateCartQuantitySerializer,
+                    CartUsedCar, OrderUsedCar, CarUnit)
+from . import stock
+from .serializers import    (AddStockCarToCartSerializer, AccessorySerializer, CarDetailSerializer, CarListSerializer, CarConfigurationSerializer, AddToCartSerializer, CartItemSerializer, UpdateCartQuantitySerializer,
                             UsedCarSerializer, OrderListSerializer, OrderDetailSerializer, CartAccessorySerializer, AddAccessoryToCartSerializer,
                             CartUsedCarSerializer, AddUsedCarToCartSerializer)
 from .filters import AccessoryFilter, CarModelFilter, UsedCarFilter
@@ -40,14 +41,17 @@ def find_matching_cart_item(
     exhaust,
     wheel,
     color,
-    features
+    features,
+    from_stock=False,
 ):
 
+    # a locked in-stock line and a configured (factory) line are never merged
     existing_items = (
         CartItem.objects
         .filter(
             cart=cart,
-            car_model=car
+            car_model=car,
+            from_stock=from_stock,
         )
         .select_related(
             'configuration'
@@ -121,7 +125,12 @@ def car_list(request):
     queryset = CarModel.objects.select_related(
         'car',
         'car__brand'
-    ).prefetch_related('images').all()
+    ).prefetch_related('images').annotate(
+        # physical cars of this model on sale right now (reserved/sold/on order do not count)
+        in_stock_count=Count('units', filter=Q(units__status=CarUnit.Status.AVAILABLE), distinct=True),
+        horsepower_min=Min('car_model_engine__engine__horsepower'),
+        horsepower_max=Max('car_model_engine__engine__horsepower'),
+    )
 
     filterset = CarModelFilter(request.GET, queryset=queryset)
     queryset = filterset.qs
@@ -578,6 +587,78 @@ def clear_cart(request):
         "message": "Cart cleared"
     })
 
+def _stock_left_for(item):
+    """In-stock cart line: how many identical cars are still on sale (it may have changed since it was added)."""
+    config = item.configuration
+    option_ids = [getattr(config, f'{f}_id') for f in stock.OPTION_FIELDS]
+    feature_ids = [f.feature_id for f in config.features.all() if f.feature_id]
+    return stock.count_identical(item.car_model_id, option_ids, feature_ids)
+
+
+@api_view(['GET'])
+def stock_list(request):
+    """In-stock new cars, identical ones grouped: [{unit_id, count, price, engine, ..., features}]. ?car_model=<id>"""
+    car_model = request.query_params.get('car_model')
+    if car_model and not car_model.isdigit():
+        return Response({"error": "car_model must be a number"}, status=400)
+    return Response(stock.stock_groups(request, int(car_model) if car_model else None))
+
+
+@api_view(['GET'])
+def stock_detail(request, unit_id):
+    group = stock.stock_group(request, unit_id)
+    if group is None:
+        return Response({"error": "This car is no longer in stock."}, status=404)
+    return Response(group)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def add_stock_car_to_cart(request):
+    """{unit_id, quantity?}: put one (or more) of these exact in-stock cars in the cart, options locked.
+    The cart does not hold the car; the deposit does (first to pay gets it)."""
+    serializer = AddStockCarToCartSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    quantity = serializer.validated_data['quantity']
+
+    unit = CarUnit.objects.filter(pk=serializer.validated_data['unit_id'],
+                                  status=CarUnit.Status.AVAILABLE).prefetch_related('features').first()
+    if unit is None:
+        return Response({"error": "This car is no longer in stock."}, status=404)
+
+    options = [getattr(unit, f) for f in stock.OPTION_FIELDS]
+    features = list(unit.features.all())
+    left = stock.count_identical(unit.car_model_id, [getattr(unit, f'{f}_id') for f in stock.OPTION_FIELDS],
+                                 [f.id for f in features])
+
+    cart = _get_cart(request.user.customer_profile)
+    with transaction.atomic():
+        line = find_matching_cart_item(cart=cart, car=unit.car_model, engine=unit.engine,
+                                       transmission=unit.transmission, brake=unit.brake, exhaust=unit.exhaust,
+                                       wheel=unit.wheel_package, color=unit.color, features=features,
+                                       from_stock=True)
+        wanted = quantity + (line.quantity if line else 0)
+        if wanted > left:
+            return Response({"error": f"Only {left} of this car in stock."}, status=400)
+
+        if line:
+            line.quantity = wanted
+            line.save()
+        else:
+            line = CartItem.objects.create(
+                cart=cart, car_model=unit.car_model, quantity=quantity, from_stock=True,
+                base_price=base_price_for(request.user, unit.car_model),
+                unit_price=calculate_unit_price(request.user, unit.car_model, options, features),
+            )
+            config = CartItemConfiguration.objects.create(
+                cart_item=line, engine=unit.engine, transmission=unit.transmission, brake=unit.brake,
+                exhaust=unit.exhaust, color=unit.color, wheel_package=unit.wheel_package)
+            for feature in features:
+                CartItemFeature.objects.create(configuration=config, feature=feature)
+
+    return Response({"message": "Added to cart", "cart_item_id": line.id, "quantity": line.quantity}, status=201)
+
+
 @api_view(['PATCH'])
 @permission_classes([IsAuthenticated])
 def update_cart_quantity(request, item_id):
@@ -604,6 +685,11 @@ def update_cart_quantity(request, item_id):
             {"error": "Cart item not found"},
             status=404
         )
+
+    if cart_item.from_stock:
+        left = _stock_left_for(cart_item)
+        if quantity > left:
+            return Response({"error": f"Only {left} of this car in stock."}, status=400)
 
     cart_item.quantity = quantity
 
@@ -765,6 +851,14 @@ def _place_order(request, customer):
                 "error": f"Cart item {item.id}: a feature you chose is no longer offered. Remove the car and add it again."
             }, status=400)
 
+        if item.from_stock:
+            left = _stock_left_for(item)
+            if item.quantity > left:
+                return Response({
+                    "error": (f"{item.car_model}: only {left} of this car left in stock. Lower the quantity or remove it."
+                              if left else f"{item.car_model}: this car was just sold. Remove it from your cart.")
+                }, status=400)
+
     total = Decimal('0.00')
 
     for item in cart.items.all():
@@ -853,6 +947,7 @@ def _place_order(request, customer):
             for _ in range(item.quantity):
                 order_item = OrderItem.objects.create(
                     order=order,
+                    from_stock=item.from_stock,
                     car_model=item.car_model,
                     engine=config.engine,
                     transmission=config.transmission,
@@ -913,7 +1008,8 @@ def my_orders(request):
         expire_if_overdue(order)
 
     orders = Order.objects.filter(customer=customer).prefetch_related(
-        'items__car_model__car__brand', 'items__unit', 'accessories', 'used_cars'
+        'items__car_model__car__brand', 'items__car_model__images', 'items__unit', 'accessories',
+        'used_cars__used_car__car__brand', 'used_cars__used_car__images'
     ).select_related('delivery').order_by('-created_at')
 
     status_filter = request.query_params.get('status')

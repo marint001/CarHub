@@ -3,126 +3,83 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import api, { errorMessage } from '../services/api';
+import { errorMessage } from '../services/api';
+import { money } from '../services/catalog';
+import { checkReferral, placeOrder, getOrder } from '../services/orders';
+import PayDeposit from './PayDeposit';
 
+// Checkout has three steps:
+//   'form'    -> choose pickup or delivery, type a referral code, place the order
+//   'pay'     -> the order exists; pay the deposit now (or later from My Purchases)
+//   'done'    -> deposit paid
+// Every price shown comes from the backend.
 const CheckoutPage = () => {
   const navigate = useNavigate();
-  const { cartItems, serverItems, serverTotal, refreshCart } = useCart();
-  const { isAuthenticated } = useAuth();
-  const [orderError, setOrderError] = useState('');
-  const [orderResult, setOrderResult] = useState(null);
-  const [orderPlaced, setOrderPlaced] = useState(false);
-  const [orderNumber, setOrderNumber] = useState('');
-  const [loading, setLoading] = useState(false);
+  const { cartItems, cartTotalText, hasProblems, refreshCart } = useCart();
+  const { isAuthenticated, user } = useAuth();
 
-  // Form Data
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    address: '',
-    city: '',
-    state: '',
-    zipCode: '',
-    country: 'Cambodia',
-    deliveryMethod: 'delivery',
-    paymentMethod: 'cod',
-    cardNumber: '',
-    cardExpiry: '',
-    cardCvv: '',
-    cardName: ''
-  });
-
+  const [step, setStep] = useState('form');
+  const [delivery, setDelivery] = useState(false);
+  const [address, setAddress] = useState(user?.address || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [code, setCode] = useState('');
+  const [codeInfo, setCodeInfo] = useState(null); // { ok, text }
   const [errors, setErrors] = useState({});
+  const [orderError, setOrderError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [order, setOrder] = useState(null); // full order detail from the backend
 
-  // the order total is what the backend calculates from the new cars in the cart
-  const subtotal = serverTotal;
-  const tax = 0;
-  const deliveryFee = 0;
-  const total = subtotal;
-
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    if (errors[e.target.name]) {
-      setErrors({ ...errors, [e.target.name]: '' });
+  // When the customer leaves the code box, ask the backend what discount it gives.
+  const handleCodeBlur = async () => {
+    const value = code.trim();
+    if (!value) { setCodeInfo(null); return; }
+    try {
+      const r = await checkReferral(value);
+      setCodeInfo({
+        ok: true,
+        text: r.own_code
+          ? `This is your own code: ${Number(r.discount_percent)}% off the cars.`
+          : `Code accepted: ${Number(r.discount_percent)}% off the cars.`,
+      });
+    } catch (err) {
+      setCodeInfo({ ok: false, text: errorMessage(err, 'This code is not valid.') });
     }
   };
 
-  const validateForm = () => {
-    const newErrors = {};
-    if (!formData.firstName) newErrors.firstName = 'First name is required';
-    if (!formData.lastName) newErrors.lastName = 'Last name is required';
-    if (!formData.email) newErrors.email = 'Email is required';
-    else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Email is invalid';
-    if (!formData.phone) newErrors.phone = 'Phone number is required';
-    if (!formData.address) newErrors.address = 'Address is required';
-    if (!formData.city) newErrors.city = 'City is required';
-    if (!formData.zipCode) newErrors.zipCode = 'Zip code is required';
-    
-    if (formData.paymentMethod === 'card') {
-      if (!formData.cardNumber) newErrors.cardNumber = 'Card number is required';
-      if (!formData.cardExpiry) newErrors.cardExpiry = 'Expiry date is required';
-      if (!formData.cardCvv) newErrors.cardCvv = 'CVV is required';
-      if (!formData.cardName) newErrors.cardName = 'Cardholder name is required';
-    }
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  const validate = () => {
+    const e = {};
+    if (delivery && !address.trim()) e.address = 'Address is required for delivery';
+    if (delivery && !phone.trim()) e.phone = 'Phone number is required for delivery';
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
   const handlePlaceOrder = async () => {
-    if (!validateForm()) return;
     if (!isAuthenticated) {
       window.dispatchEvent(new Event('carhub:login'));
       return;
     }
-    if (serverItems.length === 0) {
-      setOrderError('Only new cars can be ordered online. Your cart has no new cars.');
+    if (!validate()) return;
+    if (codeInfo && !codeInfo.ok) {
+      setOrderError('Fix or remove the referral code first.');
       return;
     }
 
     setLoading(true);
     setOrderError('');
     try {
-      const { data } = await api.post('/api/cars/orders/place/');
-      const orderData = {
-        id: String(data.order_id),
-        date: new Date().toISOString().split('T')[0],
-        time: new Date().toLocaleTimeString(),
-        status: data.status || 'pending',
-        total: Number(data.total_price),
-        deposit: Number(data.deposit_amount),
-        paymentMethod: formData.paymentMethod,
-        deliveryMethod: formData.deliveryMethod,
-        items: serverItems.map(item => ({
-          id: item.id,
-          name: item.name,
-          type: 'car',
-          brand: item.brand,
-          price: getItemPrice(item),
-          quantity: item.quantity,
-          image: item.image
-        })),
-        shippingAddress: {
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          address: formData.address,
-          city: formData.city,
-          state: formData.state,
-          zipCode: formData.zipCode,
-          country: formData.country
-        }
-      };
-      // the backend has no "my orders" endpoint yet, so keep a copy for the My Purchases page
-      const existingOrders = JSON.parse(localStorage.getItem('orderHistory') || '[]');
-      existingOrders.unshift(orderData);
-      localStorage.setItem('orderHistory', JSON.stringify(existingOrders));
-
-      setOrderNumber('#' + data.order_id);
-      setOrderResult(data);
-      setOrderPlaced(true);
-      await refreshCart(); // backend emptied the real cart
+      const body = {};
+      if (code.trim()) body.referral_code = code.trim();
+      if (delivery) {
+        body.delivery = true;
+        body.delivery_address = address.trim();
+        body.delivery_phone = phone.trim();
+      }
+      const placed = await placeOrder(body);
+      await refreshCart(); // the backend has emptied the cart
+      // load the full order so we can show pay_by, the discount and the delivery note
+      setOrder(await getOrder(placed.order_id));
+      setStep('pay');
     } catch (err) {
       setOrderError(errorMessage(err, 'Could not place the order'));
     } finally {
@@ -130,13 +87,73 @@ const CheckoutPage = () => {
     }
   };
 
-  const getItemPrice = (item) => {
-    if (item.isCustomized && item.finalPrice) return item.finalPrice;
-    if (typeof item.price === 'string') return parseFloat(item.price.replace(/[^0-9.-]+/g, '')) || 0;
-    return item.price || 0;
-  };
+  // ---------- step 3: deposit paid ----------
+  if (step === 'done' && order) {
+    return (
+      <div className="checkout-page">
+        <div className="checkout-container">
+          <div className="order-success">
+            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300 }} className="success-icon">✓</motion.div>
+            <h1>Deposit paid!</h1>
+            <p>Your order is reserved. The rest is paid in store when you receive your order.</p>
+            <div className="order-number"><span>Order Number:</span><strong>#{order.id}</strong></div>
+            <div className="order-actions">
+              <button className="continue-shopping" onClick={() => navigate('/')}>Continue Shopping →</button>
+              <button className="view-orders" onClick={() => navigate(`/purchases/${order.id}`)}>View my order</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-  if (cartItems.length === 0 && !orderPlaced) {
+  // ---------- step 2: order placed, pay the deposit ----------
+  if (step === 'pay' && order) {
+    return (
+      <div className="checkout-page">
+        <div className="checkout-container">
+          <div className="checkout-header"><h1>Order #{order.id} placed</h1></div>
+          <div className="checkout-single-page">
+            <div className="checkout-form-single">
+              <PayDeposit
+                orderId={order.id}
+                amount={order.deposit_amount}
+                payBy={order.pay_by}
+                onPaid={() => setStep('done')}
+              />
+              <p style={{ fontSize: 13, color: '#888' }}>
+                Not now? You can pay the deposit later from{' '}
+                <button type="button" className="link-button" style={{ background: 'none', border: 'none', color: '#e63946', cursor: 'pointer', padding: 0 }} onClick={() => navigate(`/purchases/${order.id}`)}>
+                  My Purchases
+                </button>.
+              </p>
+            </div>
+            <div className="order-summary-single">
+              <h2>Order Summary</h2>
+              <div className="summary-totals">
+                {Number(order.discount_amount) > 0 && (
+                  <div className="summary-row"><span>Referral discount ({Number(order.discount_percent)}%)</span><span>-{money(order.discount_amount)}</span></div>
+                )}
+                <div className="summary-row total"><span>Total</span><span>{money(order.total_price)}</span></div>
+                <div className="summary-row"><span>Deposit ({Number(order.deposit_percent)}%)</span><span>{money(order.deposit_amount)}</span></div>
+              </div>
+              {order.delivery ? (
+                <p style={{ fontSize: 13, color: '#aaa' }}>
+                  🚚 Delivery to {order.delivery.address}.<br />
+                  {order.delivery.fee_note || `Delivery fee: ${money(order.delivery.fee)}`}
+                </p>
+              ) : (
+                <p style={{ fontSize: 13, color: '#aaa' }}>📍 Pickup at our showroom.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- empty cart ----------
+  if (cartItems.length === 0) {
     return (
       <div className="checkout-page">
         <div className="checkout-container">
@@ -144,292 +161,122 @@ const CheckoutPage = () => {
             <span>🛒</span>
             <h2>Your cart is empty</h2>
             <p>Add some vehicles or accessories to proceed with checkout</p>
-            <button className="continue-shopping" onClick={() => navigate('/CarHUB')}>
-              Continue Shopping →
-            </button>
+            <button className="continue-shopping" onClick={() => navigate('/')}>Continue Shopping →</button>
           </div>
         </div>
       </div>
     );
   }
 
-  if (orderPlaced) {
-    return (
-      <div className="checkout-page">
-        <div className="checkout-container">
-          <div className="order-success">
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 300 }}
-              className="success-icon"
-            >
-              ✓
-            </motion.div>
-            <h1>Order Placed Successfully!</h1>
-            <p>Thank you for your purchase. Your order has been confirmed.</p>
-            <div className="order-number">
-              <span>Order Number:</span>
-              <strong>{orderNumber}</strong>
-            </div>
-            {orderResult && (
-              <div className="order-details-summary">
-                <h3>Your order</h3>
-                <p>Total: <strong>${Number(orderResult.total_price).toLocaleString()}</strong></p>
-                <p>Deposit to pay ({orderResult.deposit_percent}%): <strong>${Number(orderResult.deposit_amount).toLocaleString()}</strong></p>
-                <p>Status: <strong>{orderResult.status}</strong>. Online payment is not available yet; we will contact you about the deposit.</p>
-              </div>
-            )}
-            <div className="order-details-summary">
-              <h3>Order Summary</h3>
-              <p>We've sent a confirmation email to <strong>{formData.email}</strong></p>
-              <p>Your items will be shipped to:</p>
-              <p className="shipping-address">
-                {formData.firstName} {formData.lastName}<br />
-                {formData.address}<br />
-                {formData.city}, {formData.state} {formData.zipCode}<br />
-                {formData.country}
-              </p>
-            </div>
-            <div className="order-actions">
-              <button className="continue-shopping" onClick={() => navigate('/CarHUB')}>
-                Continue Shopping →
-              </button>
-              <button className="view-orders" onClick={() => navigate('/purchases')}>
-                View My Orders
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  // ---------- step 1: the form ----------
   return (
     <div className="checkout-page">
       <div className="checkout-container">
         <div className="checkout-header">
-          <button className="back-to-cart" onClick={() => navigate('/CarHUB')}>
-            ← Back to Cart
-          </button>
+          <button className="back-to-cart" onClick={() => navigate(-1)}>← Back</button>
           <h1>Checkout</h1>
-          <div className="checkout-progress">
-            <div className="progress-step active">
-              <span>1</span>
-              <label>Shipping</label>
-            </div>
-            <div className="progress-line"></div>
-            <div className="progress-step active">
-              <span>2</span>
-              <label>Payment</label>
-            </div>
-            <div className="progress-line"></div>
-            <div className="progress-step active">
-              <span>3</span>
-              <label>Confirm</label>
-            </div>
-          </div>
         </div>
 
         <div className="checkout-single-page">
-          {/* Left Column - Forms */}
           <div className="checkout-form-single">
-            {/* Shipping Section */}
+            {/* Delivery */}
             <div className="form-section">
-              <h2>📍 Shipping Information</h2>
-              <div className="form-row">
-                <div className="form-group">
-                  <label>First Name *</label>
-                  <input type="text" name="firstName" value={formData.firstName} onChange={handleChange} className={errors.firstName ? 'error' : ''} />
-                  {errors.firstName && <span className="error-message">{errors.firstName}</span>}
-                </div>
-                <div className="form-group">
-                  <label>Last Name *</label>
-                  <input type="text" name="lastName" value={formData.lastName} onChange={handleChange} className={errors.lastName ? 'error' : ''} />
-                  {errors.lastName && <span className="error-message">{errors.lastName}</span>}
-                </div>
-              </div>
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Email *</label>
-                  <input type="email" name="email" value={formData.email} onChange={handleChange} className={errors.email ? 'error' : ''} />
-                  {errors.email && <span className="error-message">{errors.email}</span>}
-                </div>
-                <div className="form-group">
-                  <label>Phone *</label>
-                  <input type="tel" name="phone" value={formData.phone} onChange={handleChange} className={errors.phone ? 'error' : ''} />
-                  {errors.phone && <span className="error-message">{errors.phone}</span>}
-                </div>
-              </div>
-              <div className="form-group">
-                <label>Street Address *</label>
-                <input type="text" name="address" value={formData.address} onChange={handleChange} className={errors.address ? 'error' : ''} />
-                {errors.address && <span className="error-message">{errors.address}</span>}
-              </div>
-              <div className="form-row">
-                <div className="form-group">
-                  <label>City *</label>
-                  <input type="text" name="city" value={formData.city} onChange={handleChange} className={errors.city ? 'error' : ''} />
-                  {errors.city && <span className="error-message">{errors.city}</span>}
-                </div>
-                <div className="form-group">
-                  <label>State/Province</label>
-                  <input type="text" name="state" value={formData.state} onChange={handleChange} />
-                </div>
-                <div className="form-group">
-                  <label>Postal Code *</label>
-                  <input type="text" name="zipCode" value={formData.zipCode} onChange={handleChange} className={errors.zipCode ? 'error' : ''} />
-                  {errors.zipCode && <span className="error-message">{errors.zipCode}</span>}
-                </div>
-              </div>
-              <div className="form-group">
-                <label>Country</label>
-                <select name="country" value={formData.country} onChange={handleChange}>
-                  <option value="Cambodia">Cambodia</option>
-                  <option value="USA">United States</option>
-                  <option value="UK">United Kingdom</option>
-                  <option value="Canada">Canada</option>
-                  <option value="Australia">Australia</option>
-                  <option value="Singapore">Singapore</option>
-                  <option value="Malaysia">Malaysia</option>
-                  <option value="Thailand">Thailand</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Delivery Section */}
-            <div className="form-section">
-              <h2>🚚 Delivery Method</h2>
+              <h2>🚚 Pickup or delivery</h2>
               <div className="delivery-options">
-                <label className={`delivery-option ${formData.deliveryMethod === 'delivery' ? 'selected' : ''}`}>
-                  <input type="radio" name="deliveryMethod" value="delivery" checked={formData.deliveryMethod === 'delivery'} onChange={handleChange} />
+                <label className={`delivery-option ${!delivery ? 'selected' : ''}`}>
+                  <input type="radio" name="delivery" checked={!delivery} onChange={() => setDelivery(false)} />
                   <div className="delivery-info">
-                    <strong>🚚 Home Delivery</strong>
-                    <span>Delivered in 3-5 business days</span>
-                    <span className="delivery-price">$50.00</span>
-                  </div>
-                </label>
-                <label className={`delivery-option ${formData.deliveryMethod === 'pickup' ? 'selected' : ''}`}>
-                  <input type="radio" name="deliveryMethod" value="pickup" checked={formData.deliveryMethod === 'pickup'} onChange={handleChange} />
-                  <div className="delivery-info">
-                    <strong>📍 Local Pickup</strong>
-                    <span>Pick up from our showroom</span>
+                    <strong>📍 Pickup</strong>
+                    <span>Collect your order at our showroom</span>
                     <span className="delivery-price">Free</span>
                   </div>
                 </label>
+                <label className={`delivery-option ${delivery ? 'selected' : ''}`}>
+                  <input type="radio" name="delivery" checked={delivery} onChange={() => setDelivery(true)} />
+                  <div className="delivery-info">
+                    <strong>🚚 Delivery</strong>
+                    <span>We bring it to your address</span>
+                    <span className="delivery-price">Fee confirmed by our staff</span>
+                  </div>
+                </label>
               </div>
+
+              {delivery && (
+                <>
+                  <div className="form-group">
+                    <label>Delivery address *</label>
+                    <input type="text" value={address} onChange={(e) => { setAddress(e.target.value); setErrors({ ...errors, address: '' }); }} className={errors.address ? 'error' : ''} />
+                    {errors.address && <span className="error-message">{errors.address}</span>}
+                  </div>
+                  <div className="form-group">
+                    <label>Phone *</label>
+                    <input type="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setErrors({ ...errors, phone: '' }); }} className={errors.phone ? 'error' : ''} />
+                    {errors.phone && <span className="error-message">{errors.phone}</span>}
+                  </div>
+                  <p style={{ fontSize: 12, color: '#888' }}>
+                    The delivery fee is confirmed by our staff and paid together with the final payment.
+                  </p>
+                </>
+              )}
             </div>
 
-            {/* Payment Section */}
+            {/* Referral code */}
             <div className="form-section">
-              <h2>💳 Payment Method</h2>
-              <div className="payment-options">
-                <label className={`payment-option ${formData.paymentMethod === 'card' ? 'selected' : ''}`}>
-                  <input type="radio" name="paymentMethod" value="card" checked={formData.paymentMethod === 'card'} onChange={handleChange} />
-                  <div className="payment-info">
-                    <span className="payment-icon">💳</span>
-                    <div>
-                      <strong>Credit / Debit Card</strong>
-                      <span>Pay with Visa, Mastercard, Amex</span>
-                    </div>
-                  </div>
-                </label>
-                <label className={`payment-option ${formData.paymentMethod === 'paypal' ? 'selected' : ''}`}>
-                  <input type="radio" name="paymentMethod" value="paypal" checked={formData.paymentMethod === 'paypal'} onChange={handleChange} />
-                  <div className="payment-info">
-                    <span className="payment-icon">📱</span>
-                    <div>
-                      <strong>PayPal</strong>
-                      <span>Pay with your PayPal account</span>
-                    </div>
-                  </div>
-                </label>
-                <label className={`payment-option ${formData.paymentMethod === 'cod' ? 'selected' : ''}`}>
-                  <input type="radio" name="paymentMethod" value="cod" checked={formData.paymentMethod === 'cod'} onChange={handleChange} />
-                  <div className="payment-info">
-                    <span className="payment-icon">💵</span>
-                    <div>
-                      <strong>Cash on Delivery</strong>
-                      <span>Pay when you receive</span>
-                    </div>
-                  </div>
-                </label>
+              <h2>🎁 Referral code</h2>
+              <div className="form-group">
+                <label>Have a code? (optional)</label>
+                <input
+                  type="text"
+                  value={code}
+                  placeholder="e.g. K7Q2M9XA"
+                  onChange={(e) => { setCode(e.target.value.toUpperCase()); setCodeInfo(null); }}
+                  onBlur={handleCodeBlur}
+                />
+                {codeInfo && (
+                  <span style={{ fontSize: 13, color: codeInfo.ok ? '#2e7d32' : '#e63946' }}>{codeInfo.text}</span>
+                )}
               </div>
+              <p style={{ fontSize: 12, color: '#888' }}>The discount applies to cars only, not to accessories or delivery.</p>
+            </div>
 
-              {formData.paymentMethod === 'card' && (
-                <div className="card-details">
-                  <div className="form-group">
-                    <label>Card Number *</label>
-                    <input type="text" name="cardNumber" placeholder="1234 5678 9012 3456" value={formData.cardNumber} onChange={handleChange} className={errors.cardNumber ? 'error' : ''} />
-                    {errors.cardNumber && <span className="error-message">{errors.cardNumber}</span>}
-                  </div>
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label>Expiry Date *</label>
-                      <input type="text" name="cardExpiry" placeholder="MM/YY" value={formData.cardExpiry} onChange={handleChange} className={errors.cardExpiry ? 'error' : ''} />
-                      {errors.cardExpiry && <span className="error-message">{errors.cardExpiry}</span>}
-                    </div>
-                    <div className="form-group">
-                      <label>CVV *</label>
-                      <input type="text" name="cardCvv" placeholder="123" value={formData.cardCvv} onChange={handleChange} className={errors.cardCvv ? 'error' : ''} />
-                      {errors.cardCvv && <span className="error-message">{errors.cardCvv}</span>}
-                    </div>
-                  </div>
-                  <div className="form-group">
-                    <label>Cardholder Name *</label>
-                    <input type="text" name="cardName" placeholder="John Doe" value={formData.cardName} onChange={handleChange} className={errors.cardName ? 'error' : ''} />
-                    {errors.cardName && <span className="error-message">{errors.cardName}</span>}
-                  </div>
-                </div>
-              )}
+            {/* How payment works */}
+            <div className="form-section">
+              <h2>💳 Payment</h2>
+              <p style={{ fontSize: 14 }}>
+                After you place the order you pay a <strong>deposit</strong> online (QR code or card) to reserve it.
+                You have 7 days to pay it. The rest is paid in store when you receive your order.
+              </p>
             </div>
           </div>
 
-          {/* Right Column - Order Summary */}
+          {/* Summary */}
           <div className="order-summary-single">
             <h2>Order Summary</h2>
             <div className="summary-items">
-              {serverItems.map((item) => (
+              {cartItems.map((item) => (
                 <div key={item.id} className="summary-item">
-                  {item.icon ? (
-                    <div className="summary-icon">{item.icon}</div>
-                  ) : (
-                    <img src={item.image} alt={item.name} />
-                  )}
+                  {item.icon ? <div className="summary-icon">{item.icon}</div> : <img src={item.image} alt={item.name} />}
                   <div className="summary-item-details">
                     <h4>{item.name}</h4>
-                    <p>{item.brand}</p>
-                    <div className="summary-item-price">
-                      Qty: {item.quantity} × ${getItemPrice(item).toLocaleString()}
-                    </div>
+                    <div className="summary-item-price">Qty: {item.quantity} × {money(item.unitPrice)}</div>
+                    {item.warning && <div style={{ color: '#e63946', fontSize: 12 }}>⚠ {item.warning}</div>}
                   </div>
-                  <div className="summary-item-total">
-                    ${(getItemPrice(item) * item.quantity).toLocaleString()}
-                  </div>
+                  <div className="summary-item-total">{money(item.subtotal)}</div>
                 </div>
               ))}
             </div>
 
             <div className="summary-totals">
-              <div className="summary-row"><span>Subtotal</span><span>${subtotal.toLocaleString()}</span></div>
-              {deliveryFee > 0 && <div className="summary-row"><span>Delivery Fee</span><span>${deliveryFee.toLocaleString()}</span></div>}
-              <div className="summary-row total"><span>Total</span><span>${total.toLocaleString()}</span></div>
+              <div className="summary-row total"><span>Total before discount</span><span>{cartTotalText}</span></div>
+              <p style={{ fontSize: 12, color: '#888' }}>The final total, discount and deposit are shown after you place the order.</p>
             </div>
 
             {orderError && <div style={{ color: '#e63946', margin: '10px 0', fontSize: 14 }}>{orderError}</div>}
+            {hasProblems && <div style={{ color: '#e63946', margin: '10px 0', fontSize: 13 }}>Fix the items marked ⚠ in your cart first.</div>}
             {!isAuthenticated && <div style={{ color: '#888', margin: '10px 0', fontSize: 13 }}>Please sign in to place your order.</div>}
-            <button 
-              className="place-order-btn-single" 
-              onClick={handlePlaceOrder}
-              disabled={loading}
-            >
-              {loading ? '⏳ Processing...' : `Place Order - $${total.toLocaleString()}`}
+            <button className="place-order-btn-single" onClick={handlePlaceOrder} disabled={loading || hasProblems}>
+              {loading ? '⏳ Placing order...' : 'Place Order'}
             </button>
-
-            <div className="payment-security">
-              <span>🔒 Secure Payment</span>
-              <span>✓ 100% Money Back Guarantee</span>
-            </div>
           </div>
         </div>
       </div>

@@ -45,3 +45,16 @@ class CustomerRegisterSerializer(serializers.ModelSerializer):
         )
 
         return user
+
+class ProfileUpdateSerializer(serializers.Serializer):
+    """What a customer may change about themselves (PATCH /api/accounts/me/).
+    Username is the login name and id_card is checked by staff, so neither is here."""
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone = serializers.CharField(required=False, allow_blank=True, max_length=20)
+    address = serializers.CharField(required=False, allow_blank=True)
+    gender = serializers.CharField(required=False, allow_blank=True, max_length=20)
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField()
+    new_password = serializers.CharField()

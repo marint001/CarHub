@@ -198,3 +198,34 @@ class OpenBugTests(Helpers):
         detail = self.client.get(f'/api/cars/accessories/{self.mats.id}/').data
         self.assertEqual((detail['name'], detail['in_stock']), ('Floor mats', True))
         self.assertNotIn('cost', detail)
+
+
+class OrderListCarsTests(Helpers):
+    def test_list_shows_every_car(self):
+        self.add_car()
+        self.add_car()          # same configuration twice = quantity 2 = two cars in the order
+        self.add_used()
+        self.place()
+        r = self.client.get('/api/cars/orders/')
+        self.assertEqual(r.status_code, 200)
+        row = r.data['results'][0]
+        self.assertEqual([c['kind'] for c in row['cars']], ['new', 'new', 'used'])
+        self.assertEqual(row['car_count'], 2)
+        self.assertEqual(row['used_car_count'], 1)
+        self.assertIsNotNone(row['first_car'])   # still sent for older screens
+
+
+class InStockCountTests(Helpers):
+    def test_car_list_counts_only_available_units(self):
+        CarUnit.objects.create(car_model=self.car_model, status='available', source='lot')
+        CarUnit.objects.create(car_model=self.car_model, status='available', source='lot')
+        CarUnit.objects.create(car_model=self.car_model, status='reserved', source='lot')
+        CarUnit.objects.create(car_model=self.car_model, status='on_order', source='factory')
+        r = self.client.get('/api/cars/')
+        self.assertEqual(r.status_code, 200)
+        row = next(c for c in r.data['results'] if c['id'] == self.car_model.id)
+        self.assertEqual(row['in_stock_count'], 2)
+        self.assertIn('horsepower_max', row)
+        detail = self.client.get(f'/api/cars/cars/{self.car_model.id}/').data
+        for engine in detail['engines']:
+            self.assertIn('horsepower', engine)

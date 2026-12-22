@@ -1,43 +1,55 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 
+// What every CarHub customer really gets (matches the shop's rules in the backend).
+// Exact percentages and numbers are set by staff, so they are not written here.
 const SpecialOffers = () => {
+  const navigate = useNavigate();
   const offers = [
     {
-      title: "Summer Sale",
-      discount: "Up to 20% OFF",
-      description: "Selected new models",
-      icon: "☀️",
+      title: "Refer a Friend",
+      discount: "Discount for both",
+      description: "Share your code: your friend saves on their car and you earn a commission",
+      icon: "🎁",
       color: "#FF6B35",
-      validUntil: "July 31, 2024",
+      note: "Find your code in Settings",
+      link: "/settings",
+      button: "Get my code",
       bgGradient: "linear-gradient(135deg, #FF6B35, #F7931E)"
     },
     {
-      title: "Trade-in Bonus",
-      discount: "$5,000 Bonus",
-      description: "On any trade-in",
-      icon: "🔄",
+      title: "New Car Warranty",
+      discount: "3 Years",
+      description: "Every new car comes with a 3-year warranty",
+      icon: "🛡️",
       color: "#FFD700",
-      validUntil: "August 15, 2024",
+      note: "On all new cars",
+      link: "/new-cars",
+      button: "See new cars",
       bgGradient: "linear-gradient(135deg, #FFD700, #FFA500)"
     },
     {
-      title: "Zero Down Payment",
-      discount: "0% Financing",
-      description: "For qualified buyers",
-      icon: "💰",
-      color: "#00E5FF",
-      validUntil: "September 1, 2024",
-      bgGradient: "linear-gradient(135deg, #00E5FF, #00B4D8)"
-    },
-    {
-      title: "Free Maintenance",
-      discount: "3 Years Free",
-      description: "On all new purchases",
+      title: "Free Services",
+      discount: "Included",
+      description: "Free regular and big services for 2 years after you buy, new or used",
       icon: "🔧",
       color: "#2ECC71",
-      validUntil: "December 31, 2024",
+      note: "Book them in My Vehicles",
+      link: "/my-vehicles",
+      button: "My vehicles",
       bgGradient: "linear-gradient(135deg, #2ECC71, #27AE60)"
+    },
+    {
+      title: "Small Deposit",
+      discount: "Reserve online",
+      description: "Pay a small deposit online, the rest in store when you get the car",
+      icon: "💳",
+      color: "#00E5FF",
+      note: "QR code or card",
+      link: "/used-cars",
+      button: "See used cars",
+      bgGradient: "linear-gradient(135deg, #00E5FF, #00B4D8)"
     }
   ];
 
@@ -50,9 +62,9 @@ const SpecialOffers = () => {
           transition={{ duration: 0.6 }}
           viewport={{ once: true }}
         >
-          <span className="offers-badge">Limited Time</span>
+          <span className="offers-badge">Why buy with us</span>
           <h2>Special <span>Offers</span></h2>
-          <p>Don't miss out on these exclusive deals</p>
+          <p>What every CarHub customer gets</p>
         </motion.div>
       </div>
 
@@ -77,19 +89,19 @@ const SpecialOffers = () => {
             </div>
             <p>{offer.description}</p>
             <div className="offer-valid-enhanced">
-              <span className="valid-icon">⏰</span>
-              Valid until {offer.validUntil}
+              <span className="valid-icon">✓</span>
+              {offer.note}
             </div>
-            <button className="offer-btn-enhanced" style={{ borderColor: offer.color, color: offer.color }}>
-              Claim Offer <span>→</span>
+            <button className="offer-btn-enhanced" style={{ borderColor: offer.color, color: offer.color }} onClick={() => navigate(offer.link)}>
+              {offer.button} <span>→</span>
             </button>
             <div className="offer-shine"></div>
           </motion.div>
         ))}
       </div>
 
-      {/* Countdown Timer */}
-      <motion.div 
+      {/* Call to action */}
+      <motion.div
         className="offers-countdown"
         initial={{ opacity: 0, y: 30 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -97,32 +109,11 @@ const SpecialOffers = () => {
         viewport={{ once: true }}
       >
         <div className="countdown-content">
-          <span className="countdown-icon">⏳</span>
+          <span className="countdown-icon">🚗</span>
           <div className="countdown-text">
-            <h4>Summer Sale Ends In</h4>
-            <div className="countdown-timer">
-              <div className="countdown-unit">
-                <span className="unit-number">12</span>
-                <span className="unit-label">Days</span>
-              </div>
-              <span className="unit-separator">:</span>
-              <div className="countdown-unit">
-                <span className="unit-number">08</span>
-                <span className="unit-label">Hours</span>
-              </div>
-              <span className="unit-separator">:</span>
-              <div className="countdown-unit">
-                <span className="unit-number">45</span>
-                <span className="unit-label">Mins</span>
-              </div>
-              <span className="unit-separator">:</span>
-              <div className="countdown-unit">
-                <span className="unit-number">22</span>
-                <span className="unit-label">Secs</span>
-              </div>
-            </div>
+            <h4>Find your next car today</h4>
           </div>
-          <button className="countdown-btn">Shop Now →</button>
+          <button className="countdown-btn" onClick={() => navigate('/new-cars')}>Shop Now →</button>
         </div>
       </motion.div>
     </section>

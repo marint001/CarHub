@@ -388,6 +388,10 @@ class CartItem(models.Model):
 
     unit_price = models.DecimalField( max_digits=12, decimal_places=2)
 
+    # True = the customer chose a car on the lot ("Buy this car"): its options are locked, and the
+    # deposit must reserve one of those exact cars (refused if they are all gone), never a factory order
+    from_stock = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -675,6 +679,8 @@ class OrderItem(models.Model):
     color = models.ForeignKey(CarModelColor, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
     features = models.ManyToManyField(CarModelFeature, related_name='order_items', blank=True)
     unit = models.ForeignKey(CarUnit, on_delete=models.PROTECT, related_name='order_items', null=True, blank=True)
+    # copied from CartItem.from_stock at place order (see deposit.assign_units)
+    from_stock = models.BooleanField(default=False)
     price = models.DecimalField(max_digits=12, decimal_places=2)
     # price breakdown frozen at place order (blank on orders placed before it was recorded);
     # base + the six options + features_price = price

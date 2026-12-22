@@ -13,6 +13,11 @@ class CarListSerializer(serializers.ModelSerializer):
     vip_price = serializers.SerializerMethodField()
     is_vip_visible = serializers.SerializerMethodField()
     image = serializers.SerializerMethodField()
+    # filled by car_list (annotate); 0 = made to order only
+    in_stock_count = serializers.IntegerField(read_only=True, default=0)
+    # weakest and strongest engine offered for this model (also from annotate); None = no engine yet
+    horsepower_min = serializers.IntegerField(read_only=True, default=None)
+    horsepower_max = serializers.IntegerField(read_only=True, default=None)
 
     class Meta:
         model = CarModel
@@ -29,6 +34,9 @@ class CarListSerializer(serializers.ModelSerializer):
             'drive',
             'seating_capacity',
             'fuel_tank',
+            'in_stock_count',
+            'horsepower_min',
+            'horsepower_max',
         ]
 
     def get_image(self, obj):
@@ -97,10 +105,12 @@ class ColorOptionSerializer(serializers.ModelSerializer):
     
 class EngineOptionSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='engine.engine_type')
+    horsepower = serializers.IntegerField(source='engine.horsepower', read_only=True)
+    fuel_type = serializers.CharField(source='engine.fuel_type', read_only=True)
 
     class Meta:
         model = CarModelEngine
-        fields = ['id', 'name', 'price']
+        fields = ['id', 'name', 'horsepower', 'fuel_type', 'price']
 
 class TransmissionOptionSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='transmission.name')
@@ -403,6 +413,7 @@ class CartItemSerializer(serializers.ModelSerializer):
     car_model_id = serializers.IntegerField(read_only=True)
     image = serializers.SerializerMethodField()
     subtotal = serializers.SerializerMethodField()
+    stock_left = serializers.SerializerMethodField()
 
     configuration = CartConfigurationSerializer(
         read_only=True
@@ -420,7 +431,18 @@ class CartItemSerializer(serializers.ModelSerializer):
             'unit_price',
             'subtotal',
             'configuration',
+            'from_stock',
+            'stock_left',
         ]
+
+    def get_stock_left(self, obj):
+        # in-stock line: identical cars still on sale (None for a factory-built line)
+        if not obj.from_stock:
+            return None
+        from .stock import OPTION_FIELDS, count_identical
+        config = obj.configuration
+        return count_identical(obj.car_model_id, [getattr(config, f'{f}_id') for f in OPTION_FIELDS],
+                               [f.feature_id for f in config.features.all() if f.feature_id])
 
     def get_car(self, obj):
         return (
@@ -604,8 +626,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = OrderItem
-        fields = ['id', 'car', 'thumbnail', 'price', 'unit_status', 'engine', 'transmission', 'brake', 'exhaust', 'color', 'wheel',
-                  'features', 'feature_details']
+        fields = ['id', 'car', 'thumbnail', 'price', 'from_stock', 'unit_status', 'engine', 'transmission', 'brake', 'exhaust',
+                  'color', 'wheel', 'features', 'feature_details']
 
     def get_car(self, obj):
         return (
@@ -673,11 +695,12 @@ class OrderListSerializer(serializers.ModelSerializer):
     accessory_count = serializers.SerializerMethodField()
     delivery_status = serializers.SerializerMethodField()
     first_car = serializers.SerializerMethodField()
+    cars = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = ['id', 'created_at', 'status', 'total_price', 'deposit_amount', 'car_count', 'used_car_count',
-                  'accessory_count', 'delivery_status', 'first_car']
+                  'accessory_count', 'delivery_status', 'first_car', 'cars']
 
     def get_used_car_count(self, obj):
         return len(obj.used_cars.all())
@@ -692,6 +715,28 @@ class OrderListSerializer(serializers.ModelSerializer):
 
     def get_accessory_count(self, obj):
         return sum(line.quantity for line in obj.accessories.all())
+
+    def get_cars(self, obj):
+        # every car in the order (new first, then used), so the list can show them all
+        request = self.context.get('request')
+        cars = []
+        for item in obj.items.all():
+            images = list(item.car_model.images.all())
+            image = next((i for i in images if i.is_primary), images[0] if images else None)
+            cars.append({
+                'kind': 'new',
+                'car': f"{item.car_model.car.brand.name} {item.car_model.car.name} {item.car_model.year}",
+                'price': str(item.price),
+                'thumbnail': request.build_absolute_uri(image.image.url) if image and request else None,
+            })
+        for line in obj.used_cars.all():
+            cars.append({
+                'kind': 'used',
+                'car': _used_car_label(line.used_car),
+                'price': str(line.price),
+                'thumbnail': _used_car_thumbnail(line.used_car, request),
+            })
+        return cars
 
     def get_first_car(self, obj):
         items = obj.items.all()
@@ -812,6 +857,11 @@ class CartUsedCarSerializer(serializers.ModelSerializer):
 
     def get_thumbnail(self, obj):
         return _used_car_thumbnail(obj.used_car, self.context.get('request'))
+
+
+class AddStockCarToCartSerializer(serializers.Serializer):
+    unit_id = serializers.IntegerField()
+    quantity = serializers.IntegerField(min_value=1, default=1)
 
 
 class AddUsedCarToCartSerializer(serializers.Serializer):

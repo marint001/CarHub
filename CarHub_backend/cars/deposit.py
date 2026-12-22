@@ -64,6 +64,12 @@ def assign_units(order):
 
         unit = find_matching_unit(item)
 
+        if unit is None and item.from_stock:
+            # the customer bought a car on the lot; never turn it into a factory order silently.
+            # ValueError undoes the whole deposit (same as a used car taken by someone else).
+            raise ValueError(f"The {item.car_model} you chose from stock was just sold to another customer. "
+                             "Cancel this order; you can then order the same car from the factory or choose another one in stock.")
+
         if unit is None:
             unit = create_on_order_unit(item)
         else:
