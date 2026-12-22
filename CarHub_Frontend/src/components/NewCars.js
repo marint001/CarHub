@@ -117,7 +117,7 @@ const NewCars = ({ cars }) => {
                   onClick={() => handleViewDetails(car)}
                 >
                   <div className="card-image">
-                    <img src={car.image} alt={car.name} />
+                    <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
                     <div className="card-badge new">NEW {car.year}</div>
                   </div>
                   <div className="card-content">
@@ -147,7 +147,7 @@ const NewCars = ({ cars }) => {
                   whileHover={{ x: 8 }}
                   onClick={() => handleViewDetails(car)}
                 >
-                  <img src={car.image} alt={car.name} />
+                  <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
                   <div className="list-info">
                     <h4>{car.name}</h4>
                     <p>{car.brand} • {car.year}</p>

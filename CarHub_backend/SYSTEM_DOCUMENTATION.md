@@ -1,5 +1,6 @@
 # CarHub System Documentation
 
+Last updated: 2026-12-21 (added Staff API note in section 8; other text last checked 2026-12-18) (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
 Last updated: 2026-12-20 (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
 
 ## 1. Purpose of this document
@@ -332,6 +333,10 @@ The new-car list supports:
 The used-car list supports the same `sort`/`page`/`page_size` plus `brand`, `year`, `min_price`, `max_price`, `condition`, and `fuel_type` filtering (`UsedCarFilter`).
 
 The route `/api/cars/cars/<id>/` contains a repeated `cars` segment because the app itself is mounted at `/api/cars/` and its detail pattern begins with `cars/`.
+
+### Staff API (added 2026-12-21, for the React admin in `CarHub_Admin_Frontend`)
+
+All staff routes use `IsAdminUser` and live under `/api/cars/staff/` (plus `GET /api/accounts/staff/me/`). Code: `cars/staff_views.py` (used cars with images, orders with payments and unit assignment, car units, settings, dashboard stats) and `cars/staff_crud.py` (a registry, `RESOURCES`, that auto-builds CRUD endpoints and field metadata for 27 catalogue models; the full route table is in `CarHub_Admin_Frontend/SYSTEM_DOCUMENTATION.md` section 8). CORS allows `http://localhost:3000`. Tests: `python manage.py test cars.tests_crud`. Not built yet: pay deposit, expiry, final payment, cancel and refund; staff order status changes are manual and unit reservation on assignment is done by the staff API, not by order status.
 
 ## 9. Main backend workflows
 

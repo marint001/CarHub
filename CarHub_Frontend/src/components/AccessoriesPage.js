@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../context/CartContext';
+import { useLoad, getAccessories } from '../services/catalog';
 
 const AccessoriesPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -11,39 +12,8 @@ const AccessoriesPage = () => {
   const [addedToast, setAddedToast] = useState(null);
   const { addToCart } = useCart();
 
-  const accessories = [
-    // Interior Accessories
-    { id: 1, name: 'Premium Floor Mats', category: 'interior', price: 149, brand: 'AutoStyle', rating: 4.8, reviews: 234, icon: '🧩', description: 'Custom-fit premium floor mats for ultimate protection' },
-    { id: 2, name: 'Leather Seat Covers', category: 'interior', price: 299, brand: 'LuxurySeat', rating: 4.9, reviews: 189, icon: '🛋️', description: 'Premium leather seat covers for luxury feel' },
-    { id: 3, name: 'Steering Wheel Cover', category: 'interior', price: 39, brand: 'GripPro', rating: 4.7, reviews: 567, icon: '🔘', description: 'Comfortable grip steering wheel cover' },
-    { id: 4, name: 'Car Air Freshener', category: 'interior', price: 19, brand: 'FreshAir', rating: 4.5, reviews: 1234, icon: '🌿', description: 'Long-lasting premium car fragrance' },
-    { id: 5, name: 'Backseat Organizer', category: 'interior', price: 49, brand: 'OrganizePro', rating: 4.6, reviews: 345, icon: '📦', description: 'Multi-pocket backseat storage organizer' },
-    
-    // Exterior Accessories
-    { id: 6, name: 'Carbon Fiber Spoiler', category: 'exterior', price: 399, brand: 'AeroTech', rating: 4.8, reviews: 78, icon: '🏎️', description: 'Lightweight carbon fiber rear spoiler' },
-    { id: 7, name: 'LED Headlight Bulbs', category: 'exterior', price: 89, brand: 'BrightLite', rating: 4.7, reviews: 892, icon: '💡', description: 'Super bright LED headlight conversion kit' },
-    { id: 8, name: 'Window Tint Film', category: 'exterior', price: 79, brand: 'TintPro', rating: 4.6, reviews: 456, icon: '🪟', description: 'UV protection window tint film' },
-    { id: 9, name: 'Chrome Door Handles', category: 'exterior', price: 59, brand: 'ChromeMaster', rating: 4.5, reviews: 234, icon: '🚪', description: 'Premium chrome finish door handles' },
-    { id: 10, name: 'Car Cover', category: 'exterior', price: 129, brand: 'CoverGuard', rating: 4.8, reviews: 567, icon: '🛡️', description: 'All-weather protective car cover' },
-    
-    // Electronics
-    { id: 11, name: 'Dash Cam', category: 'electronics', price: 199, brand: 'SafeDrive', rating: 4.9, reviews: 1234, icon: '📹', description: '4K Ultra HD dashboard camera' },
-    { id: 12, name: 'Wireless Charger', category: 'electronics', price: 49, brand: 'ChargeFast', rating: 4.7, reviews: 2345, icon: '🔋', description: 'Qi wireless car phone charger' },
-    { id: 13, name: 'Bluetooth Adapter', category: 'electronics', price: 29, brand: 'AudioLink', rating: 4.6, reviews: 3456, icon: '🎵', description: 'Wireless Bluetooth FM transmitter' },
-    { id: 14, name: 'CarPlay Screen', category: 'electronics', price: 299, brand: 'TechVision', rating: 4.8, reviews: 567, icon: '📱', description: '7-inch Wireless Apple CarPlay screen' },
-    
-    // Performance
-    { id: 15, name: 'Performance Air Filter', category: 'performance', price: 89, brand: 'PowerFlow', rating: 4.8, reviews: 456, icon: '🌬️', description: 'High-flow reusable air filter' },
-    { id: 16, name: 'Exhaust Tip', category: 'performance', price: 49, brand: 'ExhaustPro', rating: 4.5, reviews: 345, icon: '🔧', description: 'Stainless steel exhaust tip' },
-    
-    // Safety
-    { id: 17, name: 'First Aid Kit', category: 'safety', price: 39, brand: 'SafetyKit', rating: 4.9, reviews: 1234, icon: '🏥', description: 'Comprehensive car first aid kit' },
-    { id: 18, name: 'Emergency Tool Kit', category: 'safety', price: 59, brand: 'RoadHelp', rating: 4.8, reviews: 890, icon: '🔧', description: 'Essential emergency roadside tools' },
-    
-    // Cleaning
-    { id: 19, name: 'Car Vacuum Cleaner', category: 'cleaning', price: 79, brand: 'CleanPro', rating: 4.7, reviews: 2345, icon: '🧹', description: 'Portable high-power car vacuum' },
-    { id: 20, name: 'Microfiber Cloth Set', category: 'cleaning', price: 19, brand: 'SoftClean', rating: 4.8, reviews: 4567, icon: '🧵', description: 'Premium microfiber cleaning cloths' }
-  ];
+  const { data: loadedAccessories } = useLoad('accessories', getAccessories);
+  const accessories = loadedAccessories || [];
 
   const categories = [
     { id: 'all', name: 'All Products', icon: '📦', count: accessories.length },
@@ -55,6 +25,7 @@ const AccessoriesPage = () => {
     { id: 'cleaning', name: 'Cleaning', icon: '🧹', count: accessories.filter(a => a.category === 'cleaning').length }
   ];
 
+  const visibleCategories = categories.filter(c => c.id === 'all' || c.count > 0);
   const brands = ['all', ...new Set(accessories.map(a => a.brand))];
   
   const priceRanges = [
@@ -87,7 +58,7 @@ const AccessoriesPage = () => {
       name: item.name,
       brand: item.brand,
       price: `$${item.price}`,
-      image: null,
+      image: item.image,
       icon: item.icon,
       quantity: 1,
       isAccessory: true,
@@ -100,8 +71,8 @@ const AccessoriesPage = () => {
 
   // Calculate price range stats
   const priceStats = {
-    min: Math.min(...accessories.map(a => a.price)),
-    max: Math.max(...accessories.map(a => a.price)),
+    min: accessories.length ? Math.min(...accessories.map(a => a.price)) : 0,
+    max: accessories.length ? Math.max(...accessories.map(a => a.price)) : 0,
     avg: Math.round(accessories.reduce((sum, a) => sum + a.price, 0) / accessories.length)
   };
 
@@ -158,7 +129,7 @@ const AccessoriesPage = () => {
               <div className="filter-group">
                 <label>Categories</label>
                 <div className="category-list">
-                  {categories.map(cat => (
+                  {visibleCategories.map(cat => (
                     <div 
                       key={cat.id}
                       className={`category-item ${filterCategory === cat.id ? 'active' : ''}`}
@@ -281,7 +252,7 @@ const AccessoriesPage = () => {
                   whileHover={{ y: -5 }}
                 >
                   <div className="card-category">{item.category}</div>
-                  <div className="card-icon-large">{item.icon}</div>
+                  <div className="card-icon-large">{item.image ? <img src={item.image} alt={item.name} loading="lazy" style={{ maxWidth: '100%', maxHeight: 140, objectFit: 'contain' }} /> : item.icon}</div>
                   <div className="card-content">
                     <h3>{item.name}</h3>
                     <p className="brand">{item.brand}</p>
@@ -313,7 +284,7 @@ const AccessoriesPage = () => {
                   animate={{ opacity: 1, x: 0 }}
                   whileHover={{ x: 5 }}
                 >
-                  <div className="list-icon">{item.icon}</div>
+                  <div className="list-icon">{item.image ? <img src={item.image} alt={item.name} loading="lazy" style={{ width: 48, height: 48, objectFit: 'cover' }} /> : item.icon}</div>
                   <div className="list-info">
                     <div className="list-header">
                       <h4>{item.name}</h4>

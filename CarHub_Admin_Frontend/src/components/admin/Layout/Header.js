@@ -3,7 +3,7 @@ import { FaBars, FaSearch, FaShieldAlt } from 'react-icons/fa';
 import { useAuth } from '../../../context/AuthContext';
 import NotificationDropdown from '../../common/NotificationDropdown';
 
-const Header = ({ sidebarOpen, setSidebarOpen }) => {
+const Header = ({ sidebarOpen, setSidebarOpen, toggleCollapsed }) => {
   const { user } = useAuth();
 
   // Get user initials
@@ -17,7 +17,8 @@ const Header = ({ sidebarOpen, setSidebarOpen }) => {
       <div className="header-left">
         <button 
           className="menu-toggle" 
-          onClick={() => setSidebarOpen(!sidebarOpen)}
+          onClick={() => (window.innerWidth <= 768 ? setSidebarOpen(!sidebarOpen) : toggleCollapsed())}
+          title="Toggle sidebar"
         >
           <FaBars />
         </button>

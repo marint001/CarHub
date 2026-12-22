@@ -1,58 +1,35 @@
 import React, { useState, useEffect } from 'react';
-import { FaCar, FaUsers, FaEnvelope, FaDollarSign, FaEye, FaClock, FaPhone, FaChartLine } from 'react-icons/fa';
+import { FaCar, FaUsers, FaDollarSign, FaShoppingCart } from 'react-icons/fa';
+import { toast } from 'react-toastify';
 import StatsCard from './StatsCard';
 import ChartWidget from './ChartWidget';
+import LoadingSpinner from '../../common/LoadingSpinner';
+import { getDashboardStats } from '../services/dashboard';
 
 const Dashboard = () => {
-  const [stats, setStats] = useState({
-    totalCars: 45,
-    totalLeads: 128,
-    totalSales: 32,
-    revenue: 1245000
-  });
+  const [stats, setStats] = useState(null);
+  const [chartData, setChartData] = useState(null);
 
-  const [chartData, setChartData] = useState({
-    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-    sales: [12, 19, 3, 5, 2, 3, 7, 8, 12, 15, 10, 14],
-    revenue: [420000, 665000, 105000, 175000, 70000, 105000, 245000, 280000, 420000, 525000, 350000, 490000]
-  });
+  useEffect(() => {
+    getDashboardStats()
+      .then((d) => { setStats(d); setChartData(d.chart); })
+      .catch(() => toast.error('Failed to load dashboard'));
+  }, []);
+
+  if (!stats || !chartData) return <LoadingSpinner />;
 
   const statCards = [
-    { 
-      title: 'Total Cars', 
-      value: stats.totalCars, 
-      icon: <FaCar />, 
-      change: '+12% vs last month',
-      delay: 0
-    },
-    { 
-      title: 'Total Leads', 
-      value: stats.totalLeads, 
-      icon: <FaEnvelope />, 
-      change: '+8% vs last month',
-      delay: 100
-    },
-    { 
-      title: 'Sales', 
-      value: stats.totalSales, 
-      icon: <FaUsers />, 
-      change: '+5% vs last month',
-      delay: 200
-    },
-    { 
-      title: 'Revenue', 
-      value: `$${stats.revenue.toLocaleString()}`, 
-      icon: <FaDollarSign />, 
-      change: '+15% vs last month',
-      delay: 300
-    }
+    { title: 'Used Cars Available', value: stats.used_cars_available, icon: <FaCar />, change: `${stats.used_cars_total} used cars in total`, delay: 0 },
+    { title: 'Orders', value: stats.orders_total, icon: <FaShoppingCart />, change: `${stats.orders_reserved} reserved`, delay: 100 },
+    { title: 'Completed Sales', value: stats.orders_completed, icon: <FaUsers />, change: `${stats.orders_cancelled} cancelled`, delay: 200 },
+    { title: 'Revenue', value: `$${Number(stats.revenue).toLocaleString()}`, icon: <FaDollarSign />, change: 'Payments received minus refunds', delay: 300 }
   ];
 
   const footerStats = [
-    { label: "Today's Visitors", value: '142', change: '+18%', positive: true },
-    { label: 'Active Listings', value: '38', change: '+5%', positive: true },
-    { label: 'Test Drives Today', value: '6', change: 'Scheduled', positive: null },
-    { label: 'Response Time', value: '2.4h', change: '-0.6h', positive: false }
+    { label: 'Awaiting Deposit', value: stats.orders_pending_deposit, change: 'Orders', positive: null },
+    { label: 'Reserved Orders', value: stats.orders_reserved, change: 'Deposit paid', positive: null },
+    { label: 'Units In Stock', value: stats.units_available, change: 'New cars', positive: null },
+    { label: 'Units On Order', value: stats.units_on_order, change: 'Waiting for delivery', positive: null }
   ];
 
   return (
@@ -81,7 +58,7 @@ const Dashboard = () => {
         <div className="card">
           <div className="chart-header-section">
             <h3 className="card-title">
-              <span className="card-icon">📊</span> Monthly Sales
+              <span className="card-icon">📊</span> Monthly Sales (last 12 months)
             </h3>
             <div className="chart-legend">
               <span className="legend-item">

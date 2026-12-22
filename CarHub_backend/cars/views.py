@@ -118,7 +118,7 @@ def car_list(request):
     queryset = CarModel.objects.select_related(
         'car',
         'car__brand'
-    ).all()
+    ).prefetch_related('images').all()
 
     filterset = CarModelFilter(request.GET, queryset=queryset)
     queryset = filterset.qs
@@ -471,6 +471,7 @@ def view_cart(request):
             'items__configuration__wheel_package__package__color',
             'items__configuration__color__color',
             'items__car_model__car__brand',
+            'items__car_model__images',
         ).get(customer=customer)
 
     except Cart.DoesNotExist:
@@ -490,7 +491,7 @@ def view_cart(request):
         item.base_price = base_price_for(request.user, item.car_model)
         item.save()
 
-    serializer = CartItemSerializer(items, many=True)
+    serializer = CartItemSerializer(items, many=True, context={'request': request})
 
     cart_total = sum(
         item.unit_price * item.quantity 

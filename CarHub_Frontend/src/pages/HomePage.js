@@ -6,18 +6,22 @@ import WhyChooseUs from '../components/WhyChooseUs';
 import Testimonials from '../components/Testimonials';
 import BrandShowcase from '../components/BrandShowcase';
 import NewsletterSignup from '../components/NewsletterSignup';
-import { carsData } from '../data/carsData';
+import { useLoad, getNewCars, getUsedCars } from '../services/catalog';
 
-const HomePage = ({ onViewDetails }) => {
-  const handleViewDetails = (car) => {
-    window.location.href = `/car/${car.id}`;
-  };
+const loadAll = async () => {
+  const [n, u] = await Promise.all([getNewCars(), getUsedCars()]);
+  return [...n, ...u];
+};
 
+const HomePage = () => {
+  const { data, loading, error } = useLoad('all', loadAll);
   return (
     <>
       <HeroSlider />
       <SpecialOffers />
-      <CarCatalog cars={carsData} onViewDetails={handleViewDetails} />
+      {loading && <div style={{ padding: 60, textAlign: 'center', color: '#888' }}>Loading cars…</div>}
+      {error && <div style={{ padding: 60, textAlign: 'center', color: '#e63946' }}>{error}</div>}
+      {data && <CarCatalog cars={data} />}
       <WhyChooseUs />
       <Testimonials />
       <BrandShowcase />

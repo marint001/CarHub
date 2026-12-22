@@ -13,8 +13,8 @@ const ChartWidget = ({ data }) => {
     return () => clearTimeout(timeout);
   }, [data.sales, data.revenue]);
 
-  const maxSales = Math.max(...data.sales);
-  const maxRevenue = Math.max(...data.revenue);
+  const maxSales = Math.max(...data.sales, 1);
+  const maxRevenue = Math.max(...data.revenue, 1);
   
   return (
     <div className="chart-container">

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../../context/AuthContext';
+import { getShopSettings, saveShopSettings } from '../services/settings';
 import { 
   FaSave, 
   FaUser, 
@@ -14,7 +15,8 @@ import {
   FaShieldAlt,
   FaCheckCircle,
   FaTimes,
-  FaUserCircle
+  FaUserCircle,
+  FaPercent
 } from 'react-icons/fa';
 
 const AdminSettings = () => {
@@ -45,6 +47,29 @@ const AdminSettings = () => {
     testDrives: true,
     marketing: false
   });
+
+  const [deposit, setDeposit] = useState('');
+  const [savingDeposit, setSavingDeposit] = useState(false);
+
+  useEffect(() => {
+    getShopSettings()
+      .then((d) => setDeposit(String(Number(d.deposit_percent))))
+      .catch(() => toast.error('Failed to load shop settings'));
+  }, []);
+
+  const handleDepositSubmit = async (e) => {
+    e.preventDefault();
+    setSavingDeposit(true);
+    try {
+      const d = await saveShopSettings(deposit);
+      setDeposit(String(Number(d.deposit_percent)));
+      toast.success('Deposit percentage saved');
+    } catch (err) {
+      toast.error('Enter a number between 0 and 100');
+    } finally {
+      setSavingDeposit(false);
+    }
+  };
 
   const [selectedTheme, setSelectedTheme] = useState('yellow');
   const [loading, setLoading] = useState({
@@ -145,6 +170,29 @@ const AdminSettings = () => {
       </div>
 
       <div className="settings-grid">
+        {/* Shop Settings (live data) */}
+        <div className="settings-card">
+          <div className="settings-card-header">
+            <FaPercent className="settings-icon" />
+            <h3>Order Deposit</h3>
+          </div>
+          <form onSubmit={handleDepositSubmit} className="settings-form">
+            <div className="form-group">
+              <label>Deposit percentage (%)</label>
+              <input
+                type="number" min="0" max="100" step="0.01"
+                value={deposit}
+                onChange={(e) => setDeposit(e.target.value)}
+                required
+              />
+              <small>Applies to new orders only. Existing orders keep their deposit.</small>
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={savingDeposit}>
+              <FaSave /> {savingDeposit ? 'Saving...' : 'Save'}
+            </button>
+          </form>
+        </div>
+
         {/* Profile Settings */}
         <div className="settings-card">
           <div className="settings-card-header">

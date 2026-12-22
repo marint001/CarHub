@@ -25,7 +25,7 @@ const CarCard = ({ car, onViewDetails, onCustomize }) => {
       onMouseLeave={() => setIsHovered(false)}
     >
       <div className="car-image" onClick={() => onViewDetails && onViewDetails(car)}>
-        <img src={car.image} alt={car.name} />
+        <img src={car.image} alt={car.name} loading="lazy" decoding="async" />
         <button className="like-btn" onClick={(e) => {
           e.stopPropagation();
           setIsLiked(!isLiked);

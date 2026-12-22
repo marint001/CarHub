@@ -20,7 +20,6 @@ const UserMenu = ({ onOpenAuth }) => {
   const handleLogout = () => {
     logout();
     setIsOpen(false);
-    window.location.reload();
   };
 
   const menuItems = [

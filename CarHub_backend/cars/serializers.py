@@ -9,6 +9,7 @@ class CarListSerializer(serializers.ModelSerializer):
     display_price = serializers.SerializerMethodField()
     vip_price = serializers.SerializerMethodField()
     is_vip_visible = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
 
     class Meta:
         model = CarModel
@@ -20,7 +21,22 @@ class CarListSerializer(serializers.ModelSerializer):
             'display_price',
             'vip_price',
             'is_vip_visible',
+            'image',
+            'description',
+            'drive',
+            'seating_capacity',
+            'fuel_tank',
         ]
+
+    def get_image(self, obj):
+        # uses the prefetched images (no extra query per car)
+        images = list(obj.images.all())
+        if not images:
+            return None
+        chosen = next((i for i in images if i.is_primary), images[0])
+        request = self.context.get('request')
+        url = chosen.image.url
+        return request.build_absolute_uri(url) if request else url
 
     def get_display_price(self, obj):
         request = self.context.get('request')
@@ -369,6 +385,8 @@ class CartConfigurationSerializer(serializers.ModelSerializer):
 class CartItemSerializer(serializers.ModelSerializer):
 
     car = serializers.SerializerMethodField()
+    car_model_id = serializers.IntegerField(read_only=True)
+    image = serializers.SerializerMethodField()
     subtotal = serializers.SerializerMethodField()
 
     configuration = CartConfigurationSerializer(
@@ -380,6 +398,8 @@ class CartItemSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'car',
+            'car_model_id',
+            'image',
             'quantity',
             'base_price',
             'unit_price',
@@ -395,6 +415,15 @@ class CartItemSerializer(serializers.ModelSerializer):
         )
     def get_subtotal(self, obj):
         return obj.unit_price * obj.quantity
+
+    def get_image(self, obj):
+        images = list(obj.car_model.images.all())
+        if not images:
+            return None
+        chosen = next((i for i in images if i.is_primary), images[0])
+        request = self.context.get('request')
+        url = chosen.image.url
+        return request.build_absolute_uri(url) if request else url
     
 class UpdateCartQuantitySerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1)

@@ -11,6 +11,12 @@ import Dashboard from './components/admin/Dashboard/Dashboard';
 import CarList from './components/admin/Cars/CarList';
 import CarForm from './components/admin/Cars/CarForm';
 import CarDetail from './components/admin/Cars/CarDetail'; // Import CarDetail
+import OrderList from './components/admin/Orders/OrderList';
+import OrderDetail from './components/admin/Orders/OrderDetail';
+import DataList from './components/admin/Data/DataList';
+import DataForm from './components/admin/Data/DataForm';
+import UnitList from './components/admin/Units/UnitList';
+import UnitForm from './components/admin/Units/UnitForm';
 import LeadList from './components/admin/Leads/LeadList';
 import LeadDetails from './components/admin/Leads/LeadDetails';
 import Reports from './components/admin/Reports/Reports';
@@ -40,6 +46,14 @@ function App() {
               <Route path="cars/new" element={<CarForm />} />
               <Route path="cars/edit/:id" element={<CarForm />} />
               <Route path="cars/:id" element={<CarDetail />} /> {/* Add this route */}
+              <Route path="orders" element={<OrderList />} />
+              <Route path="orders/:id" element={<OrderDetail />} />
+              <Route path="units" element={<UnitList />} />
+              <Route path="units/new" element={<UnitForm />} />
+              <Route path="units/:id" element={<UnitForm />} />
+              <Route path="data/:slug" element={<DataList />} />
+              <Route path="data/:slug/new" element={<DataForm />} />
+              <Route path="data/:slug/:id" element={<DataForm />} />
               <Route path="leads" element={<LeadList />} />
               <Route path="leads/:id" element={<LeadDetails />} />
               <Route path="reports" element={<Reports />} />
