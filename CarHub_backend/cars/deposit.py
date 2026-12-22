@@ -41,8 +41,27 @@ def create_on_order_unit(item):
     unit.features.set(item.features.all())
     return unit
 
+def hold_chosen_unit(item):
+    """Staff picked this exact car from stock (walk-in sale): reserve it now, or explain why it is gone."""
+    unit = CarUnit.objects.select_for_update().get(pk=item.unit_id)
+    if unit.status == CarUnit.Status.SOLD:
+        raise ValueError(f"Car {unit.code} has already been sold. Choose another car.")
+    other = (unit.order_items.exclude(pk=item.pk)
+             .exclude(order__status__in=Order.CLOSED_STATUSES).select_related('order').first())
+    if other and unit.status != CarUnit.Status.AVAILABLE:
+        raise ValueError(f"Car {unit.code} is already held for order #{other.order_id}. Choose another car.")
+    if unit.status == CarUnit.Status.AVAILABLE:
+        unit.status = CarUnit.Status.RESERVED
+        unit.save()
+
+
 def assign_units(order):
     for item in order.items.all():
+        if item.unit_id:
+            # already linked: a car staff chose, or one assigned by staff earlier
+            hold_chosen_unit(item)
+            continue
+
         unit = find_matching_unit(item)
 
         if unit is None:
@@ -77,6 +96,14 @@ def confirm_deposit(order):
         raise ValueError("This order cannot be paid")
 
     assign_units(order)
+
+    # accessories: stock goes down now; if one ran out, ValueError undoes the whole deposit
+    for line in order.accessories.filter(stock_taken=False):
+        line.take_stock()
+
+    # used cars: only one of each exists; if someone else's deposit got it first, ValueError undoes this one
+    for line in order.used_cars.filter(reserved=False):
+        line.reserve()
 
     order.status = Order.Status.RESERVED
     order.save()

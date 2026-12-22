@@ -8,6 +8,8 @@ RESPONSE DEFAULTS (apply to every reply unless I override):
 
 CarHub customer frontend (`CarHub_Frontend`) — handoff summary (written 2026-12-21)
 
+UPDATE 2026-12-22: the backend is now complete (pay deposit, order list/detail, cancel/refund, used cars and accessories in the backend cart, delivery, referral, my-cars/service booking). Lines below saying these are "not built yet" are out of date. The current task list is in FRONTEND_PLAN.md in this folder: read it first.
+
 Project: the customer-facing website of CarHub, a digital car dealership. React 19, Create React App (`react-scripts` 5), react-router-dom 7, framer-motion, react-icons. It is a separate app from the staff admin (`../CarHub_Admin_Frontend`) and from the Django + DRF backend (`../CarHub_backend`). Repo is a merged monorepo, git branch `roeun_new` (main branch `main`).
 
 User context: IT student, final assignment, short on time, new to coding. In the admin frontend the user let Claude write the code directly to save time (2026-12-21); assume the same here unless told otherwise, but explain each change in plain words and avoid jargon. The user will test the admin work later and report back in a separate chat, so do not touch `CarHub_Admin_Frontend` or the backend unless this task needs it (and say so).

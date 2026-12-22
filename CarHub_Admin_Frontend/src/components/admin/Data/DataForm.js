@@ -4,6 +4,7 @@ import { FaArrowLeft, FaSave } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
 import { getMeta, getRow, getOptions, saveRow } from '../services/crud';
+import api from '../services/api';
 import InlineTable from './InlineTable';
 
 // Child tables shown under a parent's edit form (like Django admin inlines).
@@ -25,6 +26,7 @@ export const INLINES = {
   ],
   'feature-categories': [{ slug: 'features', parentField: 'category', title: 'Features' }],
   'brands': [{ slug: 'cars', parentField: 'brand', title: 'Cars' }],
+  'purchases': [{ slug: 'purchase-items', parentField: 'purchase', title: 'Items bought (new car model with its options, used car, or accessory)' }],
 };
 
 const DataForm = () => {
@@ -98,6 +100,17 @@ const DataForm = () => {
     }
   };
 
+  const purchaseAction = async (action) => {
+    if (!window.confirm(action === 'receive' ? 'Mark as received and add everything to stock?' : 'Cancel this purchase?')) return;
+    try {
+      const { data } = await api.post(`/api/cars/staff/purchases/${id}/${action}/`);
+      setExisting({ ...existing, ...data });
+      toast.success(action === 'receive' ? 'Received - stock added' : 'Purchase cancelled');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed');
+    }
+  };
+
   if (!meta) return <LoadingSpinner />;
   const fields = meta.fields.filter((f) => !f.read_only);
   const readOnly = meta.fields.filter((f) => f.read_only && existing[f.name] !== undefined && isEditing);
@@ -123,6 +136,8 @@ const DataForm = () => {
             {(options[f.target] || []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         );
+      case 'date':
+        return <input type="date" value={v} onChange={(e) => set(f.name, e.target.value)} className={cls} />;
       case 'textarea':
         return <textarea rows="4" value={v} onChange={(e) => set(f.name, e.target.value)} className={cls} />;
       case 'integer':
@@ -178,6 +193,18 @@ const DataForm = () => {
           </button>
         </div>
       </form>
+
+      {slug === 'purchases' && isEditing && existing.status === 'ordered' && (
+        <div className="form-section" style={{ marginTop: 16 }}>
+          <h3 className="form-section-title">Purchase status: ordered</h3>
+          <p style={{ opacity: 0.8 }}>
+            When the goods arrive, click Receive: new cars become Car Units, used cars become available,
+            accessory stock goes up. This can only happen once.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={() => purchaseAction('receive')}>Receive (add to stock)</button>{' '}
+          <button type="button" className="btn btn-secondary" onClick={() => purchaseAction('cancel')}>Cancel purchase</button>
+        </div>
+      )}
 
       {isEditing && (INLINES[slug] || []).map((inl) => (
         <InlineTable key={inl.slug} {...inl} parentId={id} />

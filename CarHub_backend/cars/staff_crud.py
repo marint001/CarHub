@@ -61,9 +61,32 @@ RESOURCES = {
     'model-images':        dict(model=m.CarModelImage, label='Model images', group='Car model options', search=['car_model__car__name']),
     # --- Accessories ---
     'accessories':   dict(model=m.Accessory, label='Accessories', group='Accessories', search=['code', 'name'],
-                          readonly=['code'], columns=['code', 'name', 'price', 'vip_price']),
+                          readonly=['code'], columns=['code', 'name', 'price', 'vip_price', 'stock_quantity']),
     'accessory-images': dict(model=m.AccessoryImage, label='Accessory images', group='Accessories', search=['accessory__name']),
     'accessory-compatibility': dict(model=m.AccessoryCompatibility, label='Accessory compatibility', group='Accessories', search=['accessory__name', 'car__name']),
+    # --- Delivery ---
+    'deliveries':    dict(model=m.Delivery, label='Deliveries', group='Delivery',
+                          search=['order__id', 'address', 'phone', 'driver_name'], readonly=['delivered_at'],
+                          columns=['order', 'status', 'scheduled_date', 'fee', 'driver_name']),
+    # --- Purchasing ---
+    'suppliers':     dict(model=m.Supplier, label='Suppliers', group='Purchasing', search=['name', 'contact_name', 'phone', 'email'],
+                          columns=['name', 'contact_name', 'phone', 'is_active']),
+    'purchases':     dict(model=m.Purchase, label='Purchases', group='Purchasing', search=['supplier__name', 'note'],
+                          readonly=['status', 'received_date'],
+                          columns=['id', 'supplier', 'status', 'expected_date', 'received_date']),
+    'order-accessories': dict(model=m.OrderAccessory, label='Order accessories', group='Purchasing',
+                          search=['accessory__name', 'order__id'], columns=['order', 'accessory', 'quantity', 'unit_price']),
+    # hidden = not shown in the sidebar; only there so dropdowns (e.g. a purchase line's used car) can list rows.
+    # Used cars keep their own page (Cars).
+    'used-car-choices': dict(model=m.UsedCar, label='Used cars', group='Purchasing', hidden=True,
+                          search=['code', 'vin', 'car__name'], readonly=['code']),
+    # --- Service --- the service list (regular / big services use free credits)
+    'service-types': dict(model=m.ServiceType, label='Service types', group='Service', search=['name'],
+                          columns=['name', 'kind', 'price', 'is_active']),
+    # --- Referral --- codes are created automatically; staff can change one (e.g. a nicer code for an agent)
+    'referral-codes': dict(model=m.ReferralCode, label='Referral codes', group='Referral', search=['code', 'user__username'],
+                          readonly=['user'], columns=['code', 'user', 'created_at']),
+    'purchase-items': dict(model=m.PurchaseItem, label='Purchase items', group='Purchasing', search=['description', 'purchase__supplier__name']),
 }
 
 MODEL_TO_SLUG = {c['model']: slug for slug, c in RESOURCES.items()}
@@ -153,6 +176,8 @@ def field_meta(slug, name, field):
     elif isinstance(field, serializers.DateTimeField):
         info['type'] = 'datetime'
         info['read_only'] = True
+    elif isinstance(field, serializers.DateField):
+        info['type'] = 'date'
     elif isinstance(model_field, dj_models.TextField):
         info['type'] = 'textarea'
     else:
@@ -237,4 +262,5 @@ def make_viewset(slug):
 def crud_index(request):
     return Response([
         {'slug': slug, 'label': c['label'], 'group': c['group']} for slug, c in RESOURCES.items()
+        if not c.get('hidden')
     ])

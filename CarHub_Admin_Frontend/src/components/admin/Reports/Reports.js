@@ -1,1021 +1,432 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  FaChartLine, 
-  FaCar, 
-  FaUsers, 
-  FaDollarSign,
-  FaCalendar,
-  FaDownload,
-  FaPrint,
-  FaFilter,
-  FaArrowUp,
-  FaArrowDown,
-  FaUserCheck,
-  FaClock,
-  FaFileExport,
-  FaPrint as FaPrintIcon,
-  FaFileCsv,
-  FaFilePdf,
-  FaFileExcel,
-  FaCheckCircle,
-  FaTimes,
-  FaSearch,
-  FaSlidersH
-} from 'react-icons/fa';
+import React, { Fragment, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { FaChartLine, FaFilePdf, FaSearch } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
+import { getReport, getReportOptions } from '../services/reports';
+import { statusLabel } from '../services/orders';
+import './Reports.css';
+
+// Each report is calculated by the backend (cars/reports.py) from orders, payments, purchases and stock.
+const TABS = [
+  { key: 'sales', label: 'Sales & profit', filters: ['from', 'to', 'brand', 'customer', 'type'] },
+  { key: 'best-sellers', label: 'Best sellers', filters: ['from', 'to', 'customer'] },
+  { key: 'stock', label: 'Stock', filters: ['brand', 'low_stock'] },
+  { key: 'money', label: 'Deposits & balances', filters: ['from', 'to'] },
+  { key: 'purchases', label: 'Purchases', filters: ['from', 'to', 'supplier', 'status'] },
+  { key: 'service', label: 'Service', filters: ['from', 'to'] },
+  { key: 'warranty', label: 'Warranty', filters: ['from', 'to'] },
+];
+
+const TYPE_LABEL = {
+  new_car: 'New car', used_car: 'Used car', accessory: 'Accessory', delivery: 'Delivery',
+  discount: 'Discount', commission: 'Commission', other: 'Other',
+};
+const COST_NOTE = {
+  unit: 'cost of this car', car_model: 'model cost (car has none)', used_car: 'used car cost',
+  at_sale: 'cost when sold', current: 'current cost (none saved at sale)', none: '',
+};
+
+const isoDate = (d) => {
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+};
+const today = new Date();
+const DEFAULT_FILTERS = {
+  from: isoDate(new Date(today.getFullYear(), today.getMonth(), 1)), to: isoDate(today),
+  brand: '', customer: '', type: '', low_stock: '5', supplier: '', status: '',
+};
+
+const fmt = (v) => (v == null ? '—' : `$${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const day = (v) => (v ? new Date(v).toLocaleDateString() : '—');
+const pct = (v) => (v == null ? '—' : `${v}%`);
+const profitClass = (v) => (v == null ? 'text-muted' : Number(v) < 0 ? 'text-loss' : 'text-profit');
+
+const Card = ({ label, value, note }) => (
+  <div className="report-card">
+    <div className="report-info">
+      <span className="report-label">{label}</span>
+      <span className="report-value">{value}</span>
+      {note && <span className="report-note">{note}</span>}
+    </div>
+  </div>
+);
+
+const Table = ({ head, children, empty, cols }) => (
+  <div className="table-container">
+    <table>
+      <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>
+        {React.Children.count(children) ? children : (
+          <tr><td colSpan={cols || head.length} className="empty-state">{empty || 'Nothing to show'}</td></tr>
+        )}
+      </tbody>
+    </table>
+  </div>
+);
+
+const OrderLink = ({ id }) => <Link to={`/admin/orders/${id}`}>#{id}</Link>;
+
+// ---------- one component per report ----------
+
+const SalesReport = ({ data }) => {
+  const [open, setOpen] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const s = data.summary;
+  return (
+    <>
+      <div className="reports-summary">
+        <Card label="Revenue" value={fmt(s.revenue)} note={`${s.orders} completed orders, ${s.lines} lines`} />
+        <Card label="Cost" value={fmt(s.cost)} />
+        <Card label="Profit" value={fmt(s.profit)} note={`Margin ${pct(s.margin)}`} />
+        <Card label="Lines without cost" value={s.lines_missing_cost}
+              note={s.lines_missing_cost ? `${fmt(s.revenue_missing_cost)} of revenue not in profit` : 'All costs known'} />
+      </div>
+      <p className="report-note no-print">
+        Click a new car to see its price breakdown, or{' '}
+        <label><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> show all breakdowns</label>
+        {' '}(also in the PDF). A sale counts when the order is paid in full; the date is the last payment.
+      </p>
+      <Table head={['Date', 'Order', 'Customer', 'Type', 'Item', 'Brand', 'Qty', 'Price', 'Cost', 'Profit', 'Margin']}
+             empty="No completed sales for these filters">
+        {data.rows.map((r, i) => (
+          <Fragment key={i}>
+            <tr className={r.breakdown ? 'report-row-clickable' : ''} onClick={() => r.breakdown && setOpen(open === i ? null : i)}>
+              <td>{day(r.date)}</td>
+              <td><OrderLink id={r.order_id} /></td>
+              <td>{r.customer}</td>
+              <td>{TYPE_LABEL[r.type]}</td>
+              <td>{r.item}{r.reference && <div className="text-muted">{r.reference}</div>}</td>
+              <td>{r.brand || '—'}</td>
+              <td>{r.quantity}</td>
+              <td>{fmt(r.revenue)}{r.quantity > 1 && <div className="text-muted">{fmt(r.unit_price)} each</div>}</td>
+              <td title={COST_NOTE[r.cost_source] || 'Cost unknown: enter it on the car unit or accessory'}>
+                {r.cost == null ? <span className="text-loss">unknown</span> : fmt(r.cost)}
+              </td>
+              <td className={profitClass(r.profit)}>{fmt(r.profit)}</td>
+              <td>{pct(r.margin)}</td>
+            </tr>
+            {r.type === 'new_car' && (open === i || showAll) && (
+              <tr className="report-breakdown">
+                <td colSpan="11">
+                  {r.breakdown ? (
+                    <table><tbody>
+                      {r.breakdown.map((p) => (
+                        <tr key={p.part}><td>{p.part}</td><td>{p.name || ''}</td><td>{fmt(p.price)}</td></tr>
+                      ))}
+                    </tbody></table>
+                  ) : 'Breakdown not recorded (order placed before it was saved).'}
+                </td>
+              </tr>
+            )}
+          </Fragment>
+        ))}
+      </Table>
+    </>
+  );
+};
+
+const BestSellersReport = ({ data }) => {
+  const section = (title, rows) => (
+    <>
+      <h3 className="report-section-title">{title}</h3>
+      <Table head={['#', 'Item', 'Brand', 'Sold', 'Orders', 'Revenue']} empty="No sales in this period">
+        {rows.map((r, i) => (
+          <tr key={r.item}><td>{i + 1}</td><td>{r.item}</td><td>{r.brand || '—'}</td>
+            <td>{r.quantity}</td><td>{r.orders}</td><td>{fmt(r.revenue)}</td></tr>
+        ))}
+      </Table>
+    </>
+  );
+  return (
+    <>
+      {section('New cars (by model)', data.new_cars)}
+      {section('Used cars (by brand and model)', data.used_cars)}
+      {section('Accessories', data.accessories)}
+    </>
+  );
+};
+
+const StockReport = ({ data }) => {
+  const s = data.summary;
+  return (
+    <>
+      <div className="reports-summary">
+        <Card label="New cars available" value={s.new_available} note={`${s.new_reserved} reserved, ${s.new_on_order} on order`} />
+        <Card label="New car stock value" value={fmt(s.new_stock_value)} note="Cost of available cars" />
+        <Card label="Used cars available" value={s.used_available} note={`Value ${fmt(s.used_stock_value)}`} />
+        <Card label="Accessories" value={s.accessory_units} note={`${s.accessories_low} low (≤ ${data.low_stock_level}), value ${fmt(s.accessory_stock_value)}`} />
+      </div>
+
+      <h3 className="report-section-title">New cars</h3>
+      <Table head={['Model', 'Brand', 'Available', 'Reserved', 'On order', 'Stock value', 'Price']}>
+        {data.new_cars.map((r) => (
+          <tr key={r.car_model_id}><td>{r.item}</td><td>{r.brand}</td><td>{r.available}</td><td>{r.reserved}</td>
+            <td>{r.on_order}</td>
+            <td>{fmt(r.stock_value)}{r.units_missing_cost > 0 && <div className="text-loss">{r.units_missing_cost} without cost</div>}</td>
+            <td>{fmt(r.price)}</td></tr>
+        ))}
+      </Table>
+
+      <h3 className="report-section-title">Used cars</h3>
+      <Table head={['Code', 'Car', 'Mileage', 'Condition', 'Status', 'Cost', 'Price', 'Days in stock']}>
+        {data.used_cars.map((r) => (
+          <tr key={r.id}><td>{r.code}</td><td>{r.item}<div className="text-muted">{r.vin}</div></td>
+            <td>{Number(r.mileage).toLocaleString()} km</td><td>{statusLabel(r.condition)}</td><td>{statusLabel(r.status)}</td>
+            <td>{fmt(r.cost)}</td><td>{fmt(r.price)}</td><td>{r.days_in_stock}</td></tr>
+        ))}
+      </Table>
+
+      <h3 className="report-section-title">Accessories</h3>
+      <Table head={['Code', 'Name', 'Brand', 'In stock', 'Cost', 'Stock value', 'Price', '']}>
+        {data.accessories.map((r) => (
+          <tr key={r.id}><td>{r.code}</td><td>{r.name}</td><td>{r.brand || '—'}</td><td>{r.quantity}</td>
+            <td>{fmt(r.cost)}</td><td>{fmt(r.stock_value)}</td><td>{fmt(r.price)}</td>
+            <td>{r.low && <span className="badge" style={{ background: 'rgba(239,83,80,0.15)', color: '#EF5350' }}>Low stock</span>}</td></tr>
+        ))}
+      </Table>
+    </>
+  );
+};
+
+const MoneyReport = ({ data }) => {
+  const s = data.summary;
+  const p = data.payments;
+  const orderTable = (title, rows, note, extra) => (
+    <>
+      <h3 className="report-section-title">{title}</h3>
+      {note && <p className="report-note">{note}</p>}
+      <Table head={['Order', 'Customer', 'Status', 'Placed', 'Total', 'Delivery', 'Paid', extra ? extra.label : 'Balance due']}>
+        {rows.map((r) => (
+          <tr key={r.order_id}><td><OrderLink id={r.order_id} /></td><td>{r.customer}</td><td>{statusLabel(r.status)}</td>
+            <td>{day(r.created_at)}</td><td>{fmt(r.total)}</td><td>{fmt(r.delivery_fee)}</td><td>{fmt(r.paid)}</td>
+            <td>{extra ? extra.render(r) : fmt(r.balance_due)}</td></tr>
+        ))}
+      </Table>
+    </>
+  );
+  return (
+    <>
+      <div className="reports-summary">
+        <Card label="Received in period" value={fmt(s.received)} note={`Refunded ${fmt(s.refunded)}, net ${fmt(s.net)}`} />
+        <Card label="Still to collect" value={fmt(s.to_collect)} note="Open orders, balance due today" />
+        <Card label="Refunds owed" value={fmt(s.refunds_owed)} note="Cancelled orders, not yet given back" />
+        <Card label="Deposits kept" value={fmt(s.deposits_kept)} note={`Awaiting deposits ${fmt(s.awaiting_deposits)}`} />
+      </div>
+
+      <h3 className="report-section-title">Payments in this period</h3>
+      <Table head={['Kind', 'Count', 'Cash', 'QR', 'Card', 'Total']}>
+        {['deposit', 'stage', 'final', 'refund'].map((k) => (
+          <tr key={k}><td>{statusLabel(k)}</td><td>{p[k].count}</td><td>{fmt(p[k].cash)}</td>
+            <td>{fmt(p[k].qr_code)}</td><td>{fmt(p[k].card)}</td><td>{fmt(p[k].total)}</td></tr>
+        ))}
+      </Table>
+
+      {orderTable('Still to collect', data.to_collect, 'Deposit paid, not finished yet. Not limited by the dates.')}
+      {orderTable('Refunds owed', data.refunds_owed, 'Cancelled orders with money still to give back (shop cancel: everything; customer cancel: anything above the deposit). Not limited by the dates.',
+        { label: 'Refund due', render: (r) => fmt(r.refund_due) })}
+      {orderTable('Deposits kept', data.deposits_kept, 'Cancelled by the customer after paying the deposit: the shop keeps it. Dated by the cancel.',
+        { label: 'Kept', render: (r) => fmt(r.kept) })}
+      {orderTable('Awaiting deposit', data.awaiting_deposit, 'Placed, deposit not paid yet. Not limited by the dates.',
+        { label: 'Deposit / pay by', render: (r) => <>{fmt(r.deposit_amount)}<div className="text-muted">{day(r.pay_by)}</div></> })}
+    </>
+  );
+};
+
+const PurchasesReport = ({ data }) => {
+  const s = data.summary;
+  return (
+    <>
+      <div className="reports-summary">
+        <Card label="Purchases" value={s.purchases} note={`${s.lines} lines`} />
+        <Card label="Received" value={fmt(s.received_total)} />
+        <Card label="Still on order" value={fmt(s.ordered_total)} />
+        <Card label="Total" value={fmt(s.total)} />
+      </div>
+      <Table head={['Ordered', 'Purchase', 'Supplier', 'Type', 'Item', 'Qty', 'Unit cost', 'Line total', 'Status', 'Expected', 'Received']}
+             empty="No purchases for these filters">
+        {data.rows.map((r, i) => (
+          <tr key={i}><td>{day(r.ordered_at)}</td><td>#{r.purchase_id}</td><td>{r.supplier}</td><td>{TYPE_LABEL[r.type]}</td>
+            <td>{r.item}{r.options.length > 0 && <div className="text-muted">{r.options.join(', ')}</div>}</td>
+            <td>{r.quantity}</td><td>{fmt(r.unit_cost)}</td><td>{fmt(r.line_total)}</td><td>{statusLabel(r.status)}</td>
+            <td>{day(r.expected_date)}</td><td>{day(r.received_date)}</td></tr>
+        ))}
+      </Table>
+    </>
+  );
+};
+
+const ServiceReport = ({ data }) => {
+  const s = data.summary;
+  return (
+    <>
+      <div className="reports-summary">
+        <Card label="Jobs collected" value={s.jobs} note={`${s.open_jobs} open right now`} />
+        <Card label="Revenue" value={fmt(s.revenue)} note={`Parts cost ${fmt(s.parts_cost)}`} />
+        <Card label="Profit" value={fmt(s.profit)} note="Revenue minus parts at cost" />
+        <Card label="Free services given" value={s.free_services} note={`Worth ${fmt(s.free_value)}`} />
+      </div>
+      <Table head={['Collected', 'Job', 'Customer', 'Car', 'Mileage', 'Mechanic', 'Services', 'Free', 'Revenue', 'Parts cost', 'Profit']}
+             empty="No collected jobs in this period">
+        {data.rows.map((r) => (
+          <tr key={r.job_id}><td>{day(r.date)}</td><td><Link to={`/admin/service/${r.job_id}`}>#{r.job_id}</Link></td>
+            <td>{r.customer}</td><td>{r.car}{r.plate && <div className="text-muted">{r.plate}</div>}</td>
+            <td>{r.mileage != null ? `${Number(r.mileage).toLocaleString()} km` : '—'}</td><td>{r.mechanic || '—'}</td>
+            <td>{r.services || '—'}</td><td>{r.free_services ? `${r.free_services} (${fmt(r.free_value)})` : '—'}</td>
+            <td>{fmt(r.revenue)}</td><td>{fmt(r.parts_cost)}</td><td className={profitClass(r.profit)}>{fmt(r.profit)}</td></tr>
+        ))}
+      </Table>
+    </>
+  );
+};
+
+const WarrantyReport = ({ data }) => {
+  const s = data.summary;
+  return (
+    <>
+      <div className="reports-summary">
+        <Card label="Claims" value={s.claims} note={`${s.open} open, ${s.approved} approved, ${s.rejected} rejected`} />
+        <Card label="Repairs paid by the shop" value={fmt(s.cost_shop)} />
+        <Card label="Repairs paid by suppliers" value={fmt(s.cost_supplier)} />
+        <Card label="Cars under warranty" value={s.active_warranties} note={`${data.ending_soon.length} ending within 60 days`} />
+      </div>
+      <Table head={['Date', 'Claim', 'Customer', 'Car', 'Problem', 'Status', 'Paid by', 'Repair job', 'Cost']} empty="No claims in this period">
+        {data.rows.map((r) => (
+          <tr key={r.claim_id}><td>{day(r.date)}</td><td>#{r.claim_id}</td><td>{r.customer}</td>
+            <td>{r.car}<div className="text-muted">{r.vin}</div></td><td>{r.problem}</td><td>{statusLabel(r.status)}</td>
+            <td>{r.covered_by === 'supplier' ? r.supplier : r.covered_by === 'shop' ? 'Shop' : '—'}</td>
+            <td>{r.job_id ? <Link to={`/admin/service/${r.job_id}`}>#{r.job_id} ({statusLabel(r.job_status)})</Link> : '—'}</td>
+            <td>{fmt(r.repair_cost)}</td></tr>
+        ))}
+      </Table>
+      <h3 className="report-section-title">Warranties ending within 60 days (today)</h3>
+      <Table head={['Car', 'Customer', 'VIN', 'Warranty until']}>
+        {data.ending_soon.map((r) => (
+          <tr key={r.car_id}><td>{r.car}</td><td>{r.customer}</td><td>{r.vin || '—'}</td><td>{day(r.warranty_until)}</td></tr>
+        ))}
+      </Table>
+    </>
+  );
+};
+
+const VIEWS = {
+  sales: SalesReport, 'best-sellers': BestSellersReport, stock: StockReport, money: MoneyReport, purchases: PurchasesReport,
+  service: ServiceReport, warranty: WarrantyReport,
+};
+
+// ---------- page ----------
 
 const Reports = () => {
+  const [tab, setTab] = useState('sales');
+  const [draft, setDraft] = useState(DEFAULT_FILTERS);    // what is typed in the filter bar
+  const [applied, setApplied] = useState(DEFAULT_FILTERS); // what the report was loaded with
+  const [options, setOptions] = useState({ brands: [], suppliers: [], purchase_statuses: [] });
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [exportLoading, setExportLoading] = useState(false);
-  const [period, setPeriod] = useState('month');
-  const [reportData, setReportData] = useState(null);
-  const [showExportOptions, setShowExportOptions] = useState(false);
-  const [showFilterModal, setShowFilterModal] = useState(false);
-  
-  // Filter states
-  const [filters, setFilters] = useState({
-    dateRange: 'last30',
-    startDate: '',
-    endDate: '',
-    makes: ['All'],
-    status: ['All'],
-    minPrice: '',
-    maxPrice: '',
-    sortBy: 'sales',
-    sortOrder: 'desc'
-  });
 
-  const [tempFilters, setTempFilters] = useState(filters);
-  const [filteredData, setFilteredData] = useState(null);
-
-  const makesList = ['Toyota', 'BMW', 'Mercedes', 'Audi', 'Honda', 'Ford', 'Chevrolet', 'Nissan', 'Volkswagen'];
-  const statusList = ['Available', 'Sold', 'Reserved', 'All'];
+  const current = TABS.find((t) => t.key === tab);
 
   useEffect(() => {
-    // Simulate API call
-    setTimeout(() => {
-      const data = {
-        summary: {
-          totalSales: 32,
-          totalRevenue: 1245000,
-          totalLeads: 128,
-          conversionRate: '25%',
-          averagePrice: 38906,
-          totalCars: 45
-        },
-        salesByMake: [
-          { make: 'Toyota', count: 12, revenue: 390000 },
-          { make: 'BMW', count: 8, revenue: 440000 },
-          { make: 'Mercedes', count: 6, revenue: 413400 },
-          { make: 'Audi', count: 4, revenue: 291600 },
-          { make: 'Honda', count: 2, revenue: 57000 }
-        ],
-        monthlyTrend: [
-          { month: 'Jan', sales: 12, revenue: 420000 },
-          { month: 'Feb', sales: 19, revenue: 665000 },
-          { month: 'Mar', sales: 3, revenue: 105000 },
-          { month: 'Apr', sales: 5, revenue: 175000 },
-          { month: 'May', sales: 2, revenue: 70000 },
-          { month: 'Jun', sales: 3, revenue: 105000 },
-          { month: 'Jul', sales: 7, revenue: 245000 },
-          { month: 'Aug', sales: 8, revenue: 280000 },
-          { month: 'Sep', sales: 12, revenue: 420000 },
-          { month: 'Oct', sales: 15, revenue: 525000 },
-          { month: 'Nov', sales: 10, revenue: 350000 },
-          { month: 'Dec', sales: 14, revenue: 490000 }
-        ],
-        leadStatus: [
-          { status: 'New', count: 45 },
-          { status: 'Contacted', count: 32 },
-          { status: 'Test Drive', count: 18 },
-          { status: 'Negotiation', count: 12 },
-          { status: 'Sold', count: 21 }
-        ]
-      };
-      setReportData(data);
-      setFilteredData(data);
-      setLoading(false);
-    }, 1000);
-  }, [period]);
+    getReportOptions().then(setOptions).catch(() => {});
+  }, []);
 
-  // EXPORT FUNCTIONS - Fixed all exports
+  useEffect(() => {
+    setLoading(true);
+    setData(null);
+    const params = Object.fromEntries(current.filters.map((f) => [f, applied[f]]));
+    getReport(tab, params)
+      .then(setData)
+      .catch((e) => toast.error(e.response?.data?.error || 'Failed to load the report'))
+      .finally(() => setLoading(false));
+  }, [tab, applied, current]);
 
-  const exportCSV = () => {
-    setExportLoading(true);
-    
-    try {
-      const dataToExport = filteredData || reportData;
-      // Prepare data for CSV
-      const headers = ['Make', 'Sales', 'Revenue'];
-      const rows = dataToExport.salesByMake.map(item => [
-        item.make,
-        item.count,
-        item.revenue
-      ]);
+  const set = (key) => (e) => setDraft({ ...draft, [key]: e.target.value });
+  const has = (f) => current.filters.includes(f);
+  const View = VIEWS[tab];
 
-      // Add summary rows
-      rows.push(['---', '---', '---']);
-      rows.push(['Total Sales', dataToExport.summary.totalSales, '']);
-      rows.push(['Total Revenue', '', `$${dataToExport.summary.totalRevenue}`]);
-      rows.push(['Conversion Rate', dataToExport.summary.conversionRate, '']);
-
-      // Create CSV content
-      let csvContent = headers.join(',') + '\n';
-      rows.forEach(row => {
-        csvContent += row.join(',') + '\n';
-      });
-
-      // Create and download file
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.setAttribute('href', url);
-      link.setAttribute('download', `reports_${period}_${new Date().toISOString().split('T')[0]}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      toast.success('CSV file exported successfully! 📊');
-      setShowExportOptions(false);
-    } catch (error) {
-      toast.error('Failed to export CSV');
-    } finally {
-      setExportLoading(false);
-    }
-  };
-
-  const exportJSON = () => {
-    setExportLoading(true);
-    
-    try {
-      const dataToExport = filteredData || reportData;
-      const jsonData = {
-        reportDate: new Date().toISOString(),
-        period: period,
-        summary: dataToExport.summary,
-        salesByMake: dataToExport.salesByMake,
-        monthlyTrend: dataToExport.monthlyTrend,
-        leadStatus: dataToExport.leadStatus
-      };
-
-      const jsonString = JSON.stringify(jsonData, null, 2);
-      const blob = new Blob([jsonString], { type: 'application/json' });
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.setAttribute('href', url);
-      link.setAttribute('download', `reports_${period}_${new Date().toISOString().split('T')[0]}.json`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      toast.success('JSON file exported successfully! 📄');
-      setShowExportOptions(false);
-    } catch (error) {
-      toast.error('Failed to export JSON');
-    } finally {
-      setExportLoading(false);
-    }
-  };
-
-  const exportExcel = () => {
-    setExportLoading(true);
-    
-    try {
-      const dataToExport = filteredData || reportData;
-      // Create Excel-like HTML table
-      const tableData = `
-        <html>
-          <head>
-            <meta charset="UTF-8">
-            <style>
-              body { font-family: Arial, sans-serif; padding: 20px; }
-              h1 { color: #FFD700; }
-              table { border-collapse: collapse; width: 100%; margin: 10px 0; }
-              th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-              th { background-color: #FFD700; color: #000; }
-              .summary { background-color: #f5f5f5; font-weight: bold; }
-            </style>
-          </head>
-          <body>
-            <h1>AutoShow Report - ${new Date().toLocaleDateString()}</h1>
-            <h2>Period: ${period}</h2>
-            
-            <h3>Summary</h3>
-            <table>
-              <tr>
-                <th>Metric</th>
-                <th>Value</th>
-              </tr>
-              <tr><td>Total Sales</td><td>${dataToExport.summary.totalSales}</td></tr>
-              <tr><td>Total Revenue</td><td>$${dataToExport.summary.totalRevenue.toLocaleString()}</td></tr>
-              <tr><td>Total Leads</td><td>${dataToExport.summary.totalLeads}</td></tr>
-              <tr><td>Conversion Rate</td><td>${dataToExport.summary.conversionRate}</td></tr>
-              <tr><td>Average Price</td><td>$${dataToExport.summary.averagePrice.toLocaleString()}</td></tr>
-            </table>
-
-            <h3>Sales by Make</h3>
-            <table>
-              <tr>
-                <th>Make</th>
-                <th>Sales</th>
-                <th>Revenue</th>
-              </tr>
-              ${dataToExport.salesByMake.map(item => `
-                <tr>
-                  <td>${item.make}</td>
-                  <td>${item.count}</td>
-                  <td>$${item.revenue.toLocaleString()}</td>
-                </tr>
-              `).join('')}
-            </table>
-
-            <h3>Monthly Trend</h3>
-            <table>
-              <tr>
-                <th>Month</th>
-                <th>Sales</th>
-                <th>Revenue</th>
-              </tr>
-              ${dataToExport.monthlyTrend.map(item => `
-                <tr>
-                  <td>${item.month}</td>
-                  <td>${item.sales}</td>
-                  <td>$${item.revenue.toLocaleString()}</td>
-                </tr>
-              `).join('')}
-            </table>
-
-            <h3>Lead Status</h3>
-            <table>
-              <tr>
-                <th>Status</th>
-                <th>Count</th>
-              </tr>
-              ${dataToExport.leadStatus.map(item => `
-                <tr>
-                  <td>${item.status}</td>
-                  <td>${item.count}</td>
-                </tr>
-              `).join('')}
-            </table>
-          </body>
-        </html>
-      `;
-
-      const blob = new Blob([tableData], { type: 'application/vnd.ms-excel' });
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.setAttribute('href', url);
-      link.setAttribute('download', `reports_${period}_${new Date().toISOString().split('T')[0]}.xls`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      toast.success('Excel file exported successfully! 📊');
-      setShowExportOptions(false);
-    } catch (error) {
-      toast.error('Failed to export Excel');
-    } finally {
-      setExportLoading(false);
-    }
-  };
-
-  const exportPDF = () => {
-    setExportLoading(true);
-    
-    try {
-      const dataToExport = filteredData || reportData;
-      // Create printable HTML content
-      const printContent = `
-        <html>
-          <head>
-            <meta charset="UTF-8">
-            <title>AutoShow Report</title>
-            <style>
-              body { font-family: Arial, sans-serif; padding: 20px; }
-              h1 { color: #FFD700; }
-              table { border-collapse: collapse; width: 100%; margin: 10px 0; }
-              th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-              th { background-color: #FFD700; color: #000; }
-              .summary-box { background: #f5f5f5; padding: 15px; border-radius: 8px; margin: 10px 0; }
-              .summary-box .stat { display: inline-block; margin: 10px 20px; }
-              .stat-value { font-size: 24px; font-weight: bold; color: #FFD700; }
-              .stat-label { color: #666; }
-            </style>
-          </head>
-          <body>
-            <h1>AutoShow Report</h1>
-            <p>Generated: ${new Date().toLocaleString()}</p>
-            <p>Period: ${period}</p>
-
-            <div class="summary-box">
-              <div class="stat">
-                <div class="stat-value">${dataToExport.summary.totalSales}</div>
-                <div class="stat-label">Total Sales</div>
-              </div>
-              <div class="stat">
-                <div class="stat-value">$${(dataToExport.summary.totalRevenue / 1000).toFixed(1)}K</div>
-                <div class="stat-label">Total Revenue</div>
-              </div>
-              <div class="stat">
-                <div class="stat-value">${dataToExport.summary.totalLeads}</div>
-                <div class="stat-label">Total Leads</div>
-              </div>
-              <div class="stat">
-                <div class="stat-value">${dataToExport.summary.conversionRate}</div>
-                <div class="stat-label">Conversion Rate</div>
-              </div>
-            </div>
-
-            <h2>Sales by Make</h2>
-            <table>
-              <tr><th>Make</th><th>Sales</th><th>Revenue</th></tr>
-              ${dataToExport.salesByMake.map(item => `
-                <tr>
-                  <td>${item.make}</td>
-                  <td>${item.count}</td>
-                  <td>$${item.revenue.toLocaleString()}</td>
-                </tr>
-              `).join('')}
-            </table>
-
-            <h2>Monthly Trend</h2>
-            <table>
-              <tr><th>Month</th><th>Sales</th><th>Revenue</th></tr>
-              ${dataToExport.monthlyTrend.map(item => `
-                <tr>
-                  <td>${item.month}</td>
-                  <td>${item.sales}</td>
-                  <td>$${item.revenue.toLocaleString()}</td>
-                </tr>
-              `).join('')}
-            </table>
-
-            <h2>Lead Status</h2>
-            <table>
-              <tr><th>Status</th><th>Count</th></tr>
-              ${dataToExport.leadStatus.map(item => `
-                <tr>
-                  <td>${item.status}</td>
-                  <td>${item.count}</td>
-                </tr>
-              `).join('')}
-            </table>
-          </body>
-        </html>
-      `;
-
-      // Open print window
-      const printWindow = window.open('', '_blank');
-      printWindow.document.write(printContent);
-      printWindow.document.close();
-      
-      // Wait for content to load then print
-      setTimeout(() => {
-        printWindow.print();
-        printWindow.close();
-        toast.success('PDF printed successfully! 📄');
-        setShowExportOptions(false);
-      }, 1000);
-    } catch (error) {
-      toast.error('Failed to export PDF');
-    } finally {
-      setExportLoading(false);
-    }
-  };
-
-  // Export handler
-  const handleExport = (format) => {
-    switch(format) {
-      case 'csv':
-        exportCSV();
-        break;
-      case 'json':
-        exportJSON();
-        break;
-      case 'excel':
-        exportExcel();
-        break;
-      case 'pdf':
-        exportPDF();
-        break;
-      default:
-        toast.error('Unknown export format');
-    }
-  };
-
-  // Apply filters
-  const applyFilters = () => {
-    setFilters(tempFilters);
-    
-    let filtered = { ...reportData };
-
-    // Filter by makes
-    if (!tempFilters.makes.includes('All')) {
-      filtered.salesByMake = filtered.salesByMake.filter(item => 
-        tempFilters.makes.includes(item.make)
-      );
-    }
-
-    // Filter by status
-    if (!tempFilters.status.includes('All')) {
-      filtered.leadStatus = filtered.leadStatus.filter(item => 
-        tempFilters.status.includes(item.status)
-      );
-    }
-
-    // Sort by selected field
-    const sortField = tempFilters.sortBy;
-    const sortOrder = tempFilters.sortOrder === 'desc' ? -1 : 1;
-    
-    filtered.salesByMake = filtered.salesByMake.sort((a, b) => {
-      if (sortField === 'sales') {
-        return (a.count - b.count) * sortOrder;
-      } else if (sortField === 'revenue') {
-        return (a.revenue - b.revenue) * sortOrder;
-      } else if (sortField === 'make') {
-        return a.make.localeCompare(b.make) * sortOrder;
-      }
-      return 0;
-    });
-
-    setFilteredData(filtered);
-    setShowFilterModal(false);
-    toast.success('Filters applied successfully! ✅');
-  };
-
-  const resetFilters = () => {
-    const defaultFilters = {
-      dateRange: 'last30',
-      startDate: '',
-      endDate: '',
-      makes: ['All'],
-      status: ['All'],
-      minPrice: '',
-      maxPrice: '',
-      sortBy: 'sales',
-      sortOrder: 'desc'
-    };
-    setTempFilters(defaultFilters);
-    setFilters(defaultFilters);
-    setFilteredData(reportData);
-    setShowFilterModal(false);
-    toast.info('Filters reset');
-  };
-
-  const handleMakeToggle = (make) => {
-    setTempFilters(prev => {
-      let newMakes;
-      if (make === 'All') {
-        newMakes = ['All'];
-      } else {
-        const currentMakes = prev.makes.filter(m => m !== 'All');
-        if (currentMakes.includes(make)) {
-          newMakes = currentMakes.filter(m => m !== make);
-        } else {
-          newMakes = [...currentMakes, make];
-        }
-        if (newMakes.length === 0) {
-          newMakes = ['All'];
-        }
-      }
-      return { ...prev, makes: newMakes };
-    });
-  };
-
-  const handleStatusToggle = (status) => {
-    setTempFilters(prev => {
-      let newStatus;
-      if (status === 'All') {
-        newStatus = ['All'];
-      } else {
-        const currentStatus = prev.status.filter(s => s !== 'All');
-        if (currentStatus.includes(status)) {
-          newStatus = currentStatus.filter(s => s !== status);
-        } else {
-          newStatus = [...currentStatus, status];
-        }
-        if (newStatus.length === 0) {
-          newStatus = ['All'];
-        }
-      }
-      return { ...prev, status: newStatus };
-    });
-  };
-
-  // Check if filters are active
-  const hasActiveFilters = () => {
-    return (
-      filters.makes.length > 0 && !filters.makes.includes('All') ||
-      filters.status.length > 0 && !filters.status.includes('All') ||
-      filters.minPrice ||
-      filters.maxPrice ||
-      filters.sortBy !== 'sales' ||
-      filters.sortOrder !== 'desc'
-    );
-  };
-
-  if (loading) return <LoadingSpinner />;
-
-  const displayData = filteredData || reportData;
+  const filterText = current.filters
+    .filter((f) => applied[f])
+    .map((f) => {
+      if (f === 'brand') return `Brand: ${options.brands.find((b) => String(b.id) === applied.brand)?.name || applied.brand}`;
+      if (f === 'supplier') return `Supplier: ${options.suppliers.find((s) => String(s.id) === applied.supplier)?.name || applied.supplier}`;
+      return `${f.replace('_', ' ')}: ${applied[f]}`;
+    }).join(' · ');
 
   return (
     <div className="reports-page animate-fade-in">
-      {/* Page Header */}
-      <div className="page-header">
+      <div className="page-header no-print">
         <div>
           <h1 className="page-title">Reports</h1>
-          <p className="page-subtitle">View analytics and insights about your showroom performance</p>
+          <p className="page-subtitle">Sales, stock, money and purchases, calculated from your orders and stock</p>
         </div>
         <div className="header-actions">
-          <div className="btn-group">
-            <button 
-              className={`btn btn-secondary ${period === 'month' ? 'active' : ''}`}
-              onClick={() => setPeriod('month')}
-            >
-              <FaCalendar /> Monthly
-            </button>
-            <button 
-              className={`btn btn-secondary ${period === 'quarter' ? 'active' : ''}`}
-              onClick={() => setPeriod('quarter')}
-            >
-              <FaCalendar /> Quarterly
-            </button>
-            <button 
-              className={`btn btn-secondary ${period === 'year' ? 'active' : ''}`}
-              onClick={() => setPeriod('year')}
-            >
-              <FaCalendar /> Yearly
-            </button>
-          </div>
-          
-          {/* Filter Button */}
-          <button 
-            className={`btn ${hasActiveFilters() ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setShowFilterModal(true)}
-          >
-            <FaFilter /> 
-            Filter
-            {hasActiveFilters() && (
-              <span className="filter-active-dot"></span>
-            )}
-          </button>
-          
-          {/* Export Button */}
-          <div className="export-dropdown">
-            <button 
-              className="btn btn-primary"
-              onClick={() => setShowExportOptions(!showExportOptions)}
-              disabled={exportLoading}
-            >
-              {exportLoading ? (
-                <>
-                  <span className="spinner-border-sm"></span>
-                  Exporting...
-                </>
-              ) : (
-                <>
-                  <FaFileExport /> Export
-                </>
-              )}
-            </button>
-            
-            {showExportOptions && !exportLoading && (
-              <div className="export-dropdown-menu">
-                <button onClick={() => handleExport('csv')}>
-                  <FaFileCsv /> CSV
-                </button>
-                <button onClick={() => handleExport('json')}>
-                  <FaFileExport /> JSON
-                </button>
-                <button onClick={() => handleExport('excel')}>
-                  <FaFileExcel /> Excel
-                </button>
-                <button onClick={() => handleExport('pdf')}>
-                  <FaFilePdf /> PDF (Print)
-                </button>
-              </div>
-            )}
-          </div>
-          
-          <button className="btn btn-secondary" onClick={exportPDF}>
-            <FaPrintIcon /> Print
+          <button className="btn btn-primary" onClick={() => window.print()} disabled={!data}
+                  title="Opens the print dialog: choose 'Save as PDF'">
+            <FaFilePdf /> Export PDF
           </button>
         </div>
       </div>
 
-      {/* Active Filters Display */}
-      {hasActiveFilters() && (
-        <div className="active-filters">
-          <span className="active-filters-label">
-            <FaSlidersH /> Active Filters:
+      <div className="print-only">
+        <h1 className="page-title">CarHub report: {current.label}</h1>
+        <p>{filterText || 'No filters'} · printed {new Date().toLocaleString()}</p>
+      </div>
+
+      <div className="report-tabs no-print">
+        {TABS.map((t) => (
+          <button key={t.key} className={`btn btn-secondary ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <form className="filter-bar report-filters no-print" onSubmit={(e) => { e.preventDefault(); setApplied(draft); }}>
+        {has('from') && <label>From<input type="date" value={draft.from} onChange={set('from')} /></label>}
+        {has('to') && <label>To<input type="date" value={draft.to} onChange={set('to')} /></label>}
+        {has('brand') && (
+          <label>Brand
+            <select value={draft.brand} onChange={set('brand')}>
+              <option value="">All brands</option>
+              {options.brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </label>
+        )}
+        {has('customer') && <label>Customer<input type="text" placeholder="Name, username or email" value={draft.customer} onChange={set('customer')} /></label>}
+        {has('type') && (
+          <label>Type
+            <select value={draft.type} onChange={set('type')}>
+              <option value="">Everything</option>
+              {['new_car', 'used_car', 'accessory', 'delivery', 'discount', 'commission'].map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+            </select>
+          </label>
+        )}
+        {has('low_stock') && <label>Low stock at or below<input type="number" min="0" value={draft.low_stock} onChange={set('low_stock')} /></label>}
+        {has('supplier') && (
+          <label>Supplier
+            <select value={draft.supplier} onChange={set('supplier')}>
+              <option value="">All suppliers</option>
+              {options.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+        )}
+        {has('status') && (
+          <label>Status
+            <select value={draft.status} onChange={set('status')}>
+              <option value="">Ordered + received</option>
+              {options.purchase_statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </select>
+          </label>
+        )}
+        <label>&nbsp;
+          <span style={{ display: 'flex', gap: 8 }}>
+            <button type="submit" className="btn btn-primary"><FaSearch /> Apply</button>
+            <button type="button" className="btn btn-secondary" onClick={() => { setDraft(DEFAULT_FILTERS); setApplied(DEFAULT_FILTERS); }}>Reset</button>
           </span>
-          {filters.makes.length > 0 && !filters.makes.includes('All') && (
-            <span className="filter-tag">
-              Makes: {filters.makes.join(', ')}
-            </span>
-          )}
-          {filters.status.length > 0 && !filters.status.includes('All') && (
-            <span className="filter-tag">
-              Status: {filters.status.join(', ')}
-            </span>
-          )}
-          {filters.minPrice && (
-            <span className="filter-tag">
-              Min Price: ${filters.minPrice}
-            </span>
-          )}
-          {filters.maxPrice && (
-            <span className="filter-tag">
-              Max Price: ${filters.maxPrice}
-            </span>
-          )}
-          {filters.sortBy !== 'sales' && (
-            <span className="filter-tag">
-              Sort: {filters.sortBy} ({filters.sortOrder})
-            </span>
-          )}
-          <button className="clear-filters-btn" onClick={resetFilters}>
-            <FaTimes /> Clear all
-          </button>
-        </div>
-      )}
+        </label>
+      </form>
 
-      {/* Summary Cards */}
-      <div className="reports-summary">
-        <div className="report-card">
-          <div className="report-icon" style={{ background: 'rgba(255, 215, 0, 0.1)', color: '#FFD700' }}>
-            <FaDollarSign />
-          </div>
-          <div className="report-info">
-            <span className="report-label">Total Revenue</span>
-            <span className="report-value">${(displayData.summary.totalRevenue / 1000).toFixed(1)}K</span>
-            <span className="report-change positive">
-              <FaArrowUp /> +15.3%
-            </span>
-          </div>
-        </div>
-
-        <div className="report-card">
-          <div className="report-icon" style={{ background: 'rgba(76, 175, 80, 0.1)', color: '#4CAF50' }}>
-            <FaCar />
-          </div>
-          <div className="report-info">
-            <span className="report-label">Total Sales</span>
-            <span className="report-value">{displayData.summary.totalSales}</span>
-            <span className="report-change positive">
-              <FaArrowUp /> +8.2%
-            </span>
-          </div>
-        </div>
-
-        <div className="report-card">
-          <div className="report-icon" style={{ background: 'rgba(66, 165, 245, 0.1)', color: '#42A5F5' }}>
-            <FaUsers />
-          </div>
-          <div className="report-info">
-            <span className="report-label">Total Leads</span>
-            <span className="report-value">{displayData.summary.totalLeads}</span>
-            <span className="report-change positive">
-              <FaArrowUp /> +12.5%
-            </span>
-          </div>
-        </div>
-
-        <div className="report-card">
-          <div className="report-icon" style={{ background: 'rgba(255, 167, 38, 0.1)', color: '#FFA726' }}>
-            <FaUserCheck />
-          </div>
-          <div className="report-info">
-            <span className="report-label">Conversion Rate</span>
-            <span className="report-value">{displayData.summary.conversionRate}</span>
-            <span className="report-change positive">
-              <FaArrowUp /> +2.1%
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Charts Grid */}
-      <div className="reports-grid">
-        {/* Sales by Make */}
-        <div className="report-chart-card">
-          <div className="chart-header">
-            <h3>Sales by Make</h3>
-            <span className="chart-total">{displayData.salesByMake.length} makes</span>
-          </div>
-          <div className="chart-body">
-            {displayData.salesByMake.map((item, index) => {
-              const maxCount = Math.max(...displayData.salesByMake.map(i => i.count));
-              const percentage = (item.count / maxCount) * 100;
-              return (
-                <div key={index} className="chart-bar-item">
-                  <div className="chart-bar-label">{item.make}</div>
-                  <div className="chart-bar-track">
-                    <div 
-                      className="chart-bar-fill" 
-                      style={{ 
-                        width: `${percentage}%`,
-                        background: `linear-gradient(90deg, #FFD700, #F0C000)`
-                      }}
-                    >
-                      <span className="chart-bar-count">{item.count}</span>
-                    </div>
-                  </div>
-                  <div className="chart-bar-revenue">${(item.revenue / 1000).toFixed(0)}K</div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Lead Status */}
-        <div className="report-chart-card">
-          <div className="chart-header">
-            <h3>Lead Status Distribution</h3>
-            <span className="chart-total">{displayData.summary.totalLeads} total</span>
-          </div>
-          <div className="chart-body">
-            {displayData.leadStatus.map((item, index) => {
-              const colors = {
-                'New': '#42A5F5',
-                'Contacted': '#FFA726',
-                'Test Drive': '#AB47BC',
-                'Negotiation': '#FF6B6B',
-                'Sold': '#4CAF50'
-              };
-              return (
-                <div key={index} className="status-item">
-                  <div className="status-dot" style={{ background: colors[item.status] }}></div>
-                  <span className="status-label">{item.status}</span>
-                  <span className="status-count">{item.count}</span>
-                  <div className="status-bar">
-                    <div 
-                      className="status-bar-fill"
-                      style={{ 
-                        width: `${(item.count / displayData.summary.totalLeads) * 100}%`,
-                        background: colors[item.status]
-                      }}
-                    ></div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Monthly Trend */}
-        <div className="report-chart-card full-width">
-          <div className="chart-header">
-            <h3>Monthly Sales Trend</h3>
-            <div className="chart-controls">
-              <button 
-                className={`chart-btn ${period === 'month' ? 'active' : ''}`} 
-                onClick={() => setPeriod('month')}
-              >
-                Monthly
-              </button>
-              <button 
-                className={`chart-btn ${period === 'quarter' ? 'active' : ''}`} 
-                onClick={() => setPeriod('quarter')}
-              >
-                Quarterly
-              </button>
-              <button 
-                className={`chart-btn ${period === 'year' ? 'active' : ''}`} 
-                onClick={() => setPeriod('year')}
-              >
-                Yearly
-              </button>
-            </div>
-          </div>
-          <div className="chart-body">
-            <div className="trend-chart">
-              {displayData.monthlyTrend.map((item, index) => {
-                const maxRevenue = Math.max(...displayData.monthlyTrend.map(i => i.revenue));
-                const height = (item.revenue / maxRevenue) * 150;
-                return (
-                  <div key={index} className="trend-bar-wrapper">
-                    <div 
-                      className="trend-bar"
-                      style={{ 
-                        height: `${Math.max(height, 10)}px`,
-                        background: `linear-gradient(180deg, #FFD700, ${index % 2 === 0 ? '#F0C000' : '#FFD700'})`
-                      }}
-                    >
-                      <span className="trend-value">${(item.revenue / 1000).toFixed(0)}K</span>
-                    </div>
-                    <span className="trend-label">{item.month}</span>
-                    <span className="trend-sales">{item.sales} sales</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Quick Insights */}
-        <div className="report-chart-card full-width">
-          <div className="chart-header">
-            <h3>Quick Insights</h3>
-            <span className="chart-total">Last 30 days</span>
-          </div>
-          <div className="chart-body">
-            <div className="insights-grid">
-              <div className="insight-item">
-                <div className="insight-icon" style={{ background: 'rgba(255, 215, 0, 0.1)', color: '#FFD700' }}>
-                  <FaCar />
-                </div>
-                <div className="insight-info">
-                  <span className="insight-label">Avg. Selling Price</span>
-                  <span className="insight-value">${(displayData.summary.averagePrice).toLocaleString()}</span>
-                </div>
-              </div>
-              <div className="insight-item">
-                <div className="insight-icon" style={{ background: 'rgba(76, 175, 80, 0.1)', color: '#4CAF50' }}>
-                  <FaClock />
-                </div>
-                <div className="insight-info">
-                  <span className="insight-label">Avg. Days to Sell</span>
-                  <span className="insight-value">18 days</span>
-                </div>
-              </div>
-              <div className="insight-item">
-                <div className="insight-icon" style={{ background: 'rgba(66, 165, 245, 0.1)', color: '#42A5F5' }}>
-                  <FaUsers />
-                </div>
-                <div className="insight-info">
-                  <span className="insight-label">Active Leads</span>
-                  <span className="insight-value">
-                    {displayData.summary.totalLeads - displayData.leadStatus.find(s => s.status === 'Sold')?.count || 0}
-                  </span>
-                </div>
-              </div>
-              <div className="insight-item">
-                <div className="insight-icon" style={{ background: 'rgba(255, 167, 38, 0.1)', color: '#FFA726' }}>
-                  <FaDollarSign />
-                </div>
-                <div className="insight-info">
-                  <span className="insight-label">Revenue per Car</span>
-                  <span className="insight-value">${(displayData.summary.totalRevenue / displayData.summary.totalSales).toLocaleString()}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter Modal */}
-      {showFilterModal && (
-        <div className="filter-modal-overlay" onClick={() => setShowFilterModal(false)}>
-          <div className="filter-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="filter-modal-header">
-              <h3>
-                <FaSlidersH /> Filter Reports
-              </h3>
-              <button className="filter-modal-close" onClick={() => setShowFilterModal(false)}>
-                <FaTimes />
-              </button>
-            </div>
-
-            <div className="filter-modal-body">
-              {/* Date Range */}
-              <div className="filter-section">
-                <h4>Date Range</h4>
-                <select 
-                  value={tempFilters.dateRange}
-                  onChange={(e) => setTempFilters({ ...tempFilters, dateRange: e.target.value })}
-                  className="filter-select"
-                >
-                  <option value="last7">Last 7 days</option>
-                  <option value="last30">Last 30 days</option>
-                  <option value="last90">Last 90 days</option>
-                  <option value="lastYear">Last Year</option>
-                  <option value="custom">Custom Range</option>
-                </select>
-                {tempFilters.dateRange === 'custom' && (
-                  <div className="filter-date-range">
-                    <input 
-                      type="date" 
-                      value={tempFilters.startDate}
-                      onChange={(e) => setTempFilters({ ...tempFilters, startDate: e.target.value })}
-                      className="filter-input"
-                    />
-                    <span>to</span>
-                    <input 
-                      type="date" 
-                      value={tempFilters.endDate}
-                      onChange={(e) => setTempFilters({ ...tempFilters, endDate: e.target.value })}
-                      className="filter-input"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Make Filter */}
-              <div className="filter-section">
-                <h4>Make</h4>
-                <div className="filter-checkbox-group">
-                  <label className="filter-checkbox">
-                    <input 
-                      type="checkbox" 
-                      checked={tempFilters.makes.includes('All')}
-                      onChange={() => handleMakeToggle('All')}
-                    />
-                    <span>All Makes</span>
-                  </label>
-                  {makesList.map(make => (
-                    <label key={make} className="filter-checkbox">
-                      <input 
-                        type="checkbox" 
-                        checked={tempFilters.makes.includes(make)}
-                        onChange={() => handleMakeToggle(make)}
-                        disabled={tempFilters.makes.includes('All')}
-                      />
-                      <span>{make}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Status Filter */}
-              <div className="filter-section">
-                <h4>Status</h4>
-                <div className="filter-checkbox-group">
-                  {statusList.map(status => (
-                    <label key={status} className="filter-checkbox">
-                      <input 
-                        type="checkbox" 
-                        checked={tempFilters.status.includes(status)}
-                        onChange={() => handleStatusToggle(status)}
-                      />
-                      <span>{status}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Price Range */}
-              <div className="filter-section">
-                <h4>Price Range</h4>
-                <div className="filter-price-range">
-                  <input 
-                    type="number" 
-                    placeholder="Min Price"
-                    value={tempFilters.minPrice}
-                    onChange={(e) => setTempFilters({ ...tempFilters, minPrice: e.target.value })}
-                    className="filter-input"
-                  />
-                  <span>to</span>
-                  <input 
-                    type="number" 
-                    placeholder="Max Price"
-                    value={tempFilters.maxPrice}
-                    onChange={(e) => setTempFilters({ ...tempFilters, maxPrice: e.target.value })}
-                    className="filter-input"
-                  />
-                </div>
-              </div>
-
-              {/* Sort By */}
-              <div className="filter-section">
-                <h4>Sort By</h4>
-                <div className="filter-sort">
-                  <select 
-                    value={tempFilters.sortBy}
-                    onChange={(e) => setTempFilters({ ...tempFilters, sortBy: e.target.value })}
-                    className="filter-select"
-                  >
-                    <option value="sales">Sales</option>
-                    <option value="revenue">Revenue</option>
-                    <option value="make">Make (A-Z)</option>
-                  </select>
-                  <select 
-                    value={tempFilters.sortOrder}
-                    onChange={(e) => setTempFilters({ ...tempFilters, sortOrder: e.target.value })}
-                    className="filter-select"
-                  >
-                    <option value="desc">Highest First</option>
-                    <option value="asc">Lowest First</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div className="filter-modal-footer">
-              <button className="btn btn-secondary" onClick={resetFilters}>
-                Reset Filters
-              </button>
-              <button className="btn btn-primary" onClick={applyFilters}>
-                <FaCheckCircle /> Apply Filters
-              </button>
-            </div>
-          </div>
-        </div>
+      {loading ? <LoadingSpinner /> : data ? <View data={data} /> : (
+        <div className="empty-state"><FaChartLine className="empty-icon" /><div className="empty-title">No data</div></div>
       )}
     </div>
   );

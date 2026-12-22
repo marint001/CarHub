@@ -50,12 +50,60 @@ const AdminSettings = () => {
 
   const [deposit, setDeposit] = useState('');
   const [savingDeposit, setSavingDeposit] = useState(false);
+  const REFERRAL_FIELDS = [
+    ['referral_discount_percent', "Discount with someone else's code (%)"],
+    ['own_code_discount_percent', 'Discount with your own code (%)'],
+    ['referral_commission_percent', 'Commission to the referrer (%)'],
+  ];
+  const [referral, setReferral] = useState({});
+  const SERVICE_FIELDS = [
+    ['warranty_years', 'New car warranty (years)'],
+    ['free_service_years', 'Free services valid for (years after the sale)'],
+    ['free_regular_services', 'Free regular services per car'],
+    ['free_big_services', 'Free big services per car'],
+    ['service_interval_months', 'Next service due after (months)'],
+    ['service_interval_km', '... or after (km), whichever first'],
+  ];
+  const [serviceSettings, setServiceSettings] = useState({});
+  const [savingService, setSavingService] = useState(false);
+  const handleServiceSubmit = async (e) => {
+    e.preventDefault();
+    setSavingService(true);
+    try {
+      const d = await saveShopSettings(serviceSettings);
+      setServiceSettings(Object.fromEntries(SERVICE_FIELDS.map(([k]) => [k, String(d[k])])));
+      toast.success('Warranty and service settings saved');
+    } catch (err) {
+      toast.error('Each value must be a whole number');
+    } finally {
+      setSavingService(false);
+    }
+  };
+  const [savingReferral, setSavingReferral] = useState(false);
 
   useEffect(() => {
     getShopSettings()
-      .then((d) => setDeposit(String(Number(d.deposit_percent))))
+      .then((d) => {
+        setDeposit(String(Number(d.deposit_percent)));
+        setReferral(Object.fromEntries(REFERRAL_FIELDS.map(([k]) => [k, String(Number(d[k]))])));
+        setServiceSettings(Object.fromEntries(SERVICE_FIELDS.map(([k]) => [k, String(d[k])])));
+      })
       .catch(() => toast.error('Failed to load shop settings'));
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleReferralSubmit = async (e) => {
+    e.preventDefault();
+    setSavingReferral(true);
+    try {
+      const d = await saveShopSettings(referral);
+      setReferral(Object.fromEntries(REFERRAL_FIELDS.map(([k]) => [k, String(Number(d[k]))])));
+      toast.success('Referral percentages saved');
+    } catch (err) {
+      toast.error('Each value must be a number between 0 and 100');
+    } finally {
+      setSavingReferral(false);
+    }
+  };
 
   const handleDepositSubmit = async (e) => {
     e.preventDefault();
@@ -189,6 +237,48 @@ const AdminSettings = () => {
             </div>
             <button type="submit" className="btn btn-primary" disabled={savingDeposit}>
               <FaSave /> {savingDeposit ? 'Saving...' : 'Save'}
+            </button>
+          </form>
+        </div>
+
+        {/* Referral (live data) */}
+        <div className="settings-card">
+          <div className="settings-card-header">
+            <FaPercent className="settings-icon" />
+            <h3>Referral</h3>
+          </div>
+          <form onSubmit={handleReferralSubmit} className="settings-form">
+            {REFERRAL_FIELDS.map(([k, label]) => (
+              <div className="form-group" key={k}>
+                <label>{label}</label>
+                <input type="number" min="0" max="100" step="0.01" required value={referral[k] ?? ''}
+                       onChange={(e) => setReferral({ ...referral, [k]: e.target.value })} />
+              </div>
+            ))}
+            <small>Discounts apply to cars only (not accessories or delivery). Commission is paid on the cars' price after the discount, when the order is fully paid. New orders only.</small>
+            <button type="submit" className="btn btn-primary" disabled={savingReferral}>
+              <FaSave /> {savingReferral ? 'Saving...' : 'Save'}
+            </button>
+          </form>
+        </div>
+
+        {/* Warranty and free service (live data) */}
+        <div className="settings-card">
+          <div className="settings-card-header">
+            <FaPercent className="settings-icon" />
+            <h3>Warranty and service</h3>
+          </div>
+          <form onSubmit={handleServiceSubmit} className="settings-form">
+            {SERVICE_FIELDS.map(([k, label]) => (
+              <div className="form-group" key={k}>
+                <label>{label}</label>
+                <input type="number" min="0" step="1" required value={serviceSettings[k] ?? ''}
+                       onChange={(e) => setServiceSettings({ ...serviceSettings, [k]: e.target.value })} />
+              </div>
+            ))}
+            <small>Used for cars sold from now on; cars already sold keep what they got. Used cars get free services but no warranty.</small>
+            <button type="submit" className="btn btn-primary" disabled={savingService}>
+              <FaSave /> {savingService ? 'Saving...' : 'Save'}
             </button>
           </form>
         </div>

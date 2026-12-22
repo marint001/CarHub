@@ -98,7 +98,7 @@ def used_car_options(request):
 
 # ---------- Orders ----------
 from django.db.models import Sum
-from .models import Order, OrderItem, Payment
+from .models import Order, OrderItem, Payment, Purchase, OrderAccessory, Delivery, OrderUsedCar
 
 
 def _opt(obj):
@@ -114,7 +114,7 @@ class StaffOrderItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = OrderItem
-        fields = ['id', 'car', 'price', 'unit', 'unit_code', 'unit_status', 'options']
+        fields = ['id', 'car', 'price', 'list_price', 'unit', 'unit_code', 'unit_status', 'options']
 
     def get_car(self, obj):
         m = obj.car_model
@@ -135,23 +135,75 @@ class StaffPaymentSerializer(serializers.ModelSerializer):
         fields = ['id', 'kind', 'method', 'amount', 'created_at']
 
 
+class StaffOrderAccessorySerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source='accessory.name', read_only=True)
+
+    class Meta:
+        model = OrderAccessory
+        fields = ['id', 'accessory', 'name', 'quantity', 'unit_price', 'list_price']
+
+
+class StaffOrderUsedCarSerializer(serializers.ModelSerializer):
+    car = serializers.SerializerMethodField()
+    code = serializers.CharField(source='used_car.code', read_only=True)
+    vin = serializers.CharField(source='used_car.vin', read_only=True)
+    status = serializers.CharField(source='used_car.status', read_only=True)
+
+    class Meta:
+        model = OrderUsedCar
+        fields = ['id', 'used_car', 'car', 'code', 'vin', 'status', 'price', 'list_price', 'reserved']
+
+    def get_car(self, obj):
+        u = obj.used_car
+        return f"{u.car.brand.name} {u.car.name} {u.year}"
+
+
+class StaffDeliverySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Delivery
+        fields = ['id', 'status', 'address', 'phone', 'fee', 'scheduled_date', 'delivered_at', 'driver_name', 'note']
+
+
 class StaffOrderSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.user.username', read_only=True)
     customer_email = serializers.CharField(source='customer.user.email', read_only=True)
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
     items = StaffOrderItemSerializer(many=True, read_only=True)
     payments = StaffPaymentSerializer(many=True, read_only=True)
+    accessories = StaffOrderAccessorySerializer(many=True, read_only=True)
+    used_cars = StaffOrderUsedCarSerializer(many=True, read_only=True)
+    delivery = StaffDeliverySerializer(read_only=True)
+    balance_due = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     paid = serializers.SerializerMethodField()
     item_count = serializers.SerializerMethodField()
+    referrer_name = serializers.CharField(source='referrer.username', read_only=True, default=None)
+    created_by_name = serializers.CharField(source='created_by.username', read_only=True, default=None)
+    cancelled_by_name = serializers.CharField(source='cancelled_by.username', read_only=True, default=None)
+    refund_due = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    commission = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = [
             'id', 'status', 'customer_name', 'customer_email', 'customer_phone',
             'total_price', 'deposit_percent', 'deposit_amount', 'paid', 'item_count',
-            'created_at', 'items', 'payments',
+            'created_at', 'items', 'used_cars', 'accessories', 'delivery', 'balance_due', 'payments',
+            'referral_code', 'referrer_name', 'discount_percent', 'discount_amount', 'commission_percent', 'commission',
+            'created_by_name', 'cancel_reason', 'cancelled_at', 'cancelled_by_name', 'kept_amount', 'refund_due',
         ]
         read_only_fields = [f for f in fields if f != 'status']
+
+    def validate_status(self, value):
+        # cancel goes through the Cancel buttons (cars/cancel.py), completed through the final payment
+        current = self.instance.status if self.instance else None
+        allowed = {Order.Status.RESERVED, Order.Status.READY_FOR_PICKUP}
+        if value == current:
+            return value
+        if current not in allowed or value not in allowed:
+            raise serializers.ValidationError(
+                'Only reserved <-> ready for pickup can be changed here. Use Cancel to cancel; '
+                'an order is completed by its final payment.')
+        return value
 
     def get_paid(self, obj):
         total = 0
@@ -159,8 +211,12 @@ class StaffOrderSerializer(serializers.ModelSerializer):
             total += -p.amount if p.kind == 'refund' else p.amount
         return total
 
+    def get_commission(self, obj):
+        c = getattr(obj, 'commission', None)
+        return {'id': c.id, 'amount': c.amount, 'status': c.status} if c else None
+
     def get_item_count(self, obj):
-        return len(obj.items.all())
+        return len(obj.items.all()) + len(obj.used_cars.all())
 
 
 class StaffOrderViewSet(viewsets.ModelViewSet):
@@ -173,14 +229,20 @@ class StaffOrderViewSet(viewsets.ModelViewSet):
     ordering = ['-created_at']
 
     def get_queryset(self):
-        qs = Order.objects.select_related('customer__user').prefetch_related(
+        qs = Order.objects.select_related('customer__user', 'referrer').prefetch_related(
             'items__car_model__car__brand', 'items__unit', 'items__features',
             'items__engine', 'items__transmission', 'items__brake', 'items__exhaust',
-            'items__wheel_package', 'items__color', 'payments',
+            'items__wheel_package', 'items__color', 'payments', 'accessories__accessory', 'delivery',
+            'used_cars__used_car__car__brand',
         )
         status = self.request.query_params.get('status')
         if status:
             qs = qs.filter(status=status)
+        delivery = self.request.query_params.get('delivery')
+        if delivery == 'pickup':
+            qs = qs.filter(delivery__isnull=True)
+        elif delivery:
+            qs = qs.filter(delivery__status=delivery)
         return qs
 
     @action(detail=False, methods=['get'], url_path='statuses')
@@ -195,7 +257,9 @@ from .models import SiteSettings
 class SiteSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = SiteSettings
-        fields = ['deposit_percent']
+        fields = ['deposit_percent', 'referral_discount_percent', 'own_code_discount_percent',
+                  'referral_commission_percent', 'warranty_years', 'free_service_years', 'free_regular_services',
+                  'free_big_services', 'service_interval_months', 'service_interval_km']
 
 
 @api_view(['GET', 'PATCH'])
@@ -296,7 +360,7 @@ class StaffUnitSerializer(serializers.ModelSerializer):
         model = CarUnit
         fields = ['id', 'code', 'vin', 'car_model', 'car_model_label', 'engine', 'transmission', 'brake',
                   'exhaust', 'wheel_package', 'color', 'color_label', 'features', 'source', 'status',
-                  'created_at']
+                  'cost', 'created_at']
         read_only_fields = ['code', 'created_at']
 
     def get_car_model_label(self, obj):
@@ -470,8 +534,8 @@ def order_add_payment(request, pk):
     order = get_object_or_404(Order, pk=pk)
     kind, method = request.data.get('kind'), request.data.get('method')
     errors = {}
-    if kind not in ('deposit', 'final', 'refund'):
-        errors['kind'] = 'Choose deposit, final or refund.'
+    if kind not in ('deposit', 'stage', 'final', 'full', 'refund'):
+        errors['kind'] = 'Choose deposit, stage, final, full or refund.'
     if method not in ('cash', 'qr_code', 'card'):
         errors['method'] = 'Choose cash, qr_code or card.'
     try:
@@ -483,9 +547,118 @@ def order_add_payment(request, pk):
         errors['amount'] = 'Enter an amount greater than 0.'
     if errors:
         return Response(errors, status=400)
-    Payment.objects.create(order=order, kind=kind, method=method, amount=amount)
+
+    from django.db import transaction
+    from .deposit import confirm_deposit, expire_if_overdue
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if kind == 'deposit':
+            # same rules as the customer's online deposit and Django admin
+            if expire_if_overdue(order):
+                # leaving the block normally keeps the 'expired' status; no payment is recorded
+                return Response({'kind': 'This order has expired, so it cannot be paid. Ask the customer to place a new order.'}, status=400)
+            if order.status != Order.Status.PENDING_DEPOSIT:
+                return Response({'kind': 'This order already has its deposit.'}, status=400)
+            try:
+                confirm_deposit(order)
+            except ValueError as e:
+                transaction.set_rollback(True)
+                return Response({'kind': str(e)}, status=400)
+        if kind == 'full':
+            # walk-in: deposit and final payment in one go -> the order is completed at once
+            from .final_payment import check_final_payment_allowed, complete_if_paid
+            if expire_if_overdue(order):
+                return Response({'kind': 'This order has expired, so it cannot be paid.'}, status=400)
+            if order.status != Order.Status.PENDING_DEPOSIT:
+                return Response({'kind': 'The deposit is already paid: record a final payment for the rest.'}, status=400)
+            try:
+                confirm_deposit(order)               # holds the cars and takes the accessory stock
+                check_final_payment_allowed(order)   # every car here, delivery fee set
+                if amount != order.balance_due:
+                    raise ValueError(f'A full payment must be exactly {order.balance_due}.')
+            except ValueError as e:
+                transaction.set_rollback(True)
+                msg = str(e)
+                if 'not arrived' in msg:
+                    msg += ' Take a deposit instead; the rest is paid when the car arrives.'
+                return Response({'kind': msg}, status=400)
+            Payment.objects.create(order=order, kind='final', method=method, amount=amount)
+            complete_if_paid(order)
+            return Response(StaffOrderSerializer(
+                Order.objects.prefetch_related('payments', 'items').get(pk=order.pk)).data, status=201)
+        if kind == 'stage':
+            from .final_payment import check_stage_payment_allowed
+            try:
+                check_stage_payment_allowed(order, amount)
+            except ValueError as e:
+                return Response({'kind': str(e)}, status=400)
+        if kind == 'refund':
+            # a cancelled order: never more than what is owed back; any other order: not more than was paid
+            if order.status in (Order.Status.CANCELLED_BY_CUSTOMER, Order.Status.CANCELLED_BY_SHOP):
+                limit, what = order.refund_due, 'still to refund'
+            else:
+                limit, what = order.paid_amount, 'paid on this order'
+            if limit <= 0:
+                return Response({'amount': 'There is nothing to refund on this order.'}, status=400)
+            if amount > limit:
+                return Response({'amount': f'Only {limit} is {what}.'}, status=400)
+        if kind == 'final':
+            from .final_payment import check_final_payment_allowed
+            try:
+                check_final_payment_allowed(order)
+            except ValueError as e:
+                return Response({'kind': str(e)}, status=400)
+            if amount > order.balance_due:
+                return Response({'amount': f'Only {order.balance_due} is left to pay.'}, status=400)
+        Payment.objects.create(order=order, kind=kind, method=method, amount=amount)
+        if kind == 'final':
+            # paid in full -> order completed, cars sold; a smaller amount is kept as a part payment
+            from .final_payment import complete_if_paid
+            complete_if_paid(order)
     return Response(StaffOrderSerializer(
         Order.objects.prefetch_related('payments', 'items').get(pk=order.pk)).data, status=201)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAdminUser])
+def order_cancel(request, pk):
+    """GET ?by=customer|shop: what would happen (kept / refund). POST {"by", "reason"}: cancel.
+    A reason is required when the shop cancels."""
+    from .cancel import cancel_order, preview
+    order = get_object_or_404(Order, pk=pk)
+    if request.method == 'GET':
+        by = request.query_params.get('by', 'shop')
+        return Response({'customer': preview(order, 'customer'), 'shop': preview(order, 'shop')} if by == 'both'
+                        else preview(order, by if by in ('customer', 'shop') else 'shop'))
+    try:
+        cancel_order(pk, request.data.get('by'), request.data.get('reason', ''), request.user)
+    except ValueError as e:
+        return Response({'error': str(e)}, status=400)
+    return Response(StaffOrderSerializer(Order.objects.get(pk=pk)).data)
+
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def purchase_receive(request, pk):
+    from .purchasing import receive_purchase
+    get_object_or_404(Purchase, pk=pk)
+    try:
+        purchase = receive_purchase(pk)
+    except ValueError as e:
+        return Response({'error': str(e)}, status=400)
+    return Response({'id': purchase.id, 'status': purchase.status, 'received_date': purchase.received_date})
+
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def purchase_cancel(request, pk):
+    from .purchasing import cancel_purchase
+    get_object_or_404(Purchase, pk=pk)
+    try:
+        purchase = cancel_purchase(pk)
+    except ValueError as e:
+        return Response({'error': str(e)}, status=400)
+    return Response({'id': purchase.id, 'status': purchase.status})
 
 
 @api_view(['DELETE'])
@@ -493,3 +666,187 @@ def order_add_payment(request, pk):
 def payment_delete(request, pk):
     get_object_or_404(Payment, pk=pk).delete()
     return Response(status=204)
+
+
+
+# ---------- used car added by staff to an existing order ----------
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def order_add_used_car(request, pk):
+    """Body {"used_car": <id>}. Price = the used car's price for this customer (VIP-aware), added to the order total.
+    If the deposit is already paid the car is reserved at once; otherwise when the deposit is paid."""
+    from django.db import transaction
+    from django.db.models import F
+    from .models import OrderUsedCar
+    from .pricing import used_car_price_for
+    with transaction.atomic():
+        order = get_object_or_404(Order.objects.select_for_update(), pk=pk)
+        if order.status in Order.CLOSED_STATUSES + (Order.Status.COMPLETED,):
+            return Response({'used_car': 'This order is closed.'}, status=400)
+        used = UsedCar.objects.filter(pk=request.data.get('used_car')).first()
+        if used is None:
+            return Response({'used_car': 'Choose a used car.'}, status=400)
+        if used.status != UsedCar.Status.AVAILABLE:
+            return Response({'used_car': 'This used car is not available.'}, status=400)
+        line = OrderUsedCar.objects.create(order=order, used_car=used,
+                                           price=used_car_price_for(order.customer.user, used))
+        if order.status != Order.Status.PENDING_DEPOSIT:
+            line.reserve()
+        Order.objects.filter(pk=order.pk).update(total_price=F('total_price') + line.price)
+    return Response(StaffOrderSerializer(Order.objects.get(pk=pk)).data, status=201)
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAdminUser])
+def order_used_car_delete(request, pk):
+    from django.db import transaction
+    from django.db.models import F
+    from .models import OrderUsedCar
+    with transaction.atomic():
+        line = get_object_or_404(OrderUsedCar.objects.select_related('order'), pk=pk)
+        order = Order.objects.select_for_update().get(pk=line.order_id)
+        if order.status == Order.Status.COMPLETED:
+            return Response({'detail': 'A completed order cannot be changed.'}, status=400)
+        if line.reserved:
+            line.release()
+        Order.objects.filter(pk=order.pk).update(total_price=F('total_price') - line.price)
+        line.delete()
+    return Response(status=204)
+
+
+# ---------- commissions (referral payouts) ----------
+from .models import Commission
+
+
+class StaffCommissionSerializer(serializers.ModelSerializer):
+    referrer_name = serializers.CharField(source='referrer.username', read_only=True)
+    referrer_is_staff = serializers.BooleanField(source='referrer.is_staff', read_only=True)
+    buyer_name = serializers.CharField(source='order.customer.user.username', read_only=True)
+    code = serializers.CharField(source='order.referral_code', read_only=True)
+
+    class Meta:
+        model = Commission
+        fields = ['id', 'order', 'referrer', 'referrer_name', 'referrer_is_staff', 'buyer_name', 'code',
+                  'base_amount', 'percent', 'amount', 'status', 'paid_at', 'note', 'created_at']
+        read_only_fields = [f for f in fields if f not in ('status', 'note')]
+
+    def update(self, instance, validated_data):
+        from django.utils import timezone
+        status = validated_data.get('status', instance.status)
+        if status == Commission.Status.PAID and instance.status != Commission.Status.PAID:
+            instance.paid_at = timezone.now()
+        elif status == Commission.Status.UNPAID:
+            instance.paid_at = None
+        return super().update(instance, validated_data)
+
+
+class StaffCommissionViewSet(viewsets.ModelViewSet):
+    """List and mark paid/unpaid. Commissions are created by the system when an order is completed."""
+    permission_classes = [IsAdminUser]
+    serializer_class = StaffCommissionSerializer
+    http_method_names = ['get', 'patch', 'head', 'options']
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['referrer__username', 'order__customer__user__username', 'order__referral_code', 'order__id']
+
+    def get_queryset(self):
+        qs = Commission.objects.select_related('referrer', 'order__customer__user').order_by('-created_at')
+        status = self.request.query_params.get('status')
+        if status:
+            qs = qs.filter(status=status)
+        return qs
+
+
+
+# ---------- customers (for walk-in sales) ----------
+import re
+from django.contrib.auth.models import User
+from accounts.models import CustomerProfile
+
+
+class StaffCustomerSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True)
+    first_name = serializers.CharField(source='user.first_name', max_length=150)
+    last_name = serializers.CharField(source='user.last_name', max_length=150, required=False, allow_blank=True)
+    email = serializers.EmailField(source='user.email', required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=20)
+    has_password = serializers.SerializerMethodField()
+    is_vip = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CustomerProfile
+        fields = ['id', 'username', 'first_name', 'last_name', 'email', 'phone', 'address', 'has_password',
+                  'is_vip', 'created_at']
+        read_only_fields = ['created_at']
+
+    def get_has_password(self, obj):
+        # False = created by staff in store; the customer has not set up a website login yet
+        return obj.user.has_usable_password()
+
+    def get_is_vip(self, obj):
+        from .pricing import is_vip
+        return is_vip(obj.user)
+
+    def validate_phone(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Enter a phone number.')
+        same = CustomerProfile.objects.filter(phone=value)
+        if self.instance:
+            same = same.exclude(pk=self.instance.pk)
+        if same.exists():
+            raise serializers.ValidationError(f'A customer with this phone already exists ({same.first().user.username}).')
+        return value
+
+    @staticmethod
+    def _username(first, last):
+        base = re.sub(r'[^a-z0-9]', '', f"{first}{last}".lower())[:20] or 'customer'
+        name, n = base, 1
+        while User.objects.filter(username=name).exists():
+            n += 1
+            name = f"{base}{n}"
+        return name
+
+    def create(self, validated_data):
+        u = validated_data.pop('user')
+        user = User(username=self._username(u['first_name'], u.get('last_name', '')), first_name=u['first_name'],
+                    last_name=u.get('last_name', ''), email=u.get('email', ''))
+        user.set_unusable_password()  # no website login until the customer sets one up
+        user.save()
+        return CustomerProfile.objects.create(user=user, **validated_data)
+
+    def update(self, instance, validated_data):
+        u = validated_data.pop('user', {})
+        for k, v in u.items():
+            setattr(instance.user, k, v)
+        instance.user.save()
+        return super().update(instance, validated_data)
+
+
+class StaffCustomerViewSet(viewsets.ModelViewSet):
+    """Search, create and edit customers (used by the walk-in New order page). No delete: orders point to them."""
+    permission_classes = [IsAdminUser]
+    serializer_class = StaffCustomerSerializer
+    http_method_names = ['get', 'post', 'patch', 'head', 'options']
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['user__username', 'user__first_name', 'user__last_name', 'user__email', 'phone']
+    queryset = CustomerProfile.objects.select_related('user').order_by('-created_at')
+
+
+# ---------- walk-in sale: staff create an order ----------
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def order_create_walk_in(request):
+    """Body: {customer, cars: [{unit} | {car_model, engine, ..., feature_ids}], used_cars: [{used_car}],
+    accessories: [{accessory, quantity}], any line may have "price" ("unit_price" for accessories),
+    referral_code, delivery, delivery_address, delivery_phone, preview}. preview=true only calculates."""
+    from . import walkin
+    try:
+        plan = walkin.build(request.data)
+    except ValueError as e:
+        return Response({'error': str(e)}, status=400)
+    if request.data.get('preview'):
+        return Response(walkin.preview(plan))
+    order = walkin.create(plan, request.user)
+    return Response(StaffOrderSerializer(order).data, status=201)

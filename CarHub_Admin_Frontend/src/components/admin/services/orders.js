@@ -17,6 +17,7 @@ const STATUS_STYLE = {
   completed: { bg: 'rgba(76,175,80,0.15)', text: '#4CAF50' },
   cancelled_by_customer: { bg: 'rgba(239,83,80,0.15)', text: '#EF5350' },
   cancelled_by_shop: { bg: 'rgba(239,83,80,0.15)', text: '#EF5350' },
+  expired: { bg: 'rgba(136,136,136,0.15)', text: '#777777' },
 };
 export const statusStyle = (s) => STATUS_STYLE[s] || STATUS_STYLE.pending_deposit;
 export const statusLabel = (s) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
