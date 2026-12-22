@@ -17,6 +17,7 @@ from .serializers import    (AccessorySerializer, CarDetailSerializer, CarListSe
 from .filters import AccessoryFilter, CarModelFilter, UsedCarFilter
 from .pricing import base_price_for, calculate_unit_price
 from .auto_select import standard_features, only_choice_features
+from .deposit import pay_deposit
 
 ALLOWED_SORT_FIELDS = {
     'price': 'price',
@@ -769,3 +770,25 @@ def place_order(request):
                      "deposit_percent": str(order.deposit_percent),
                      "deposit_amount": str(order.deposit_amount)
                      }, status=201)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def pay_order_deposit(request, order_id):
+    customer = request.user.customer_profile
+
+    order = get_object_or_404(Order, id=order_id, customer=customer)
+
+    method = request.data.get('method')
+    if method not in ['qr_code', 'card']:
+        return Response({"error": "method must be qr_code or card"}, status=400)
+
+    try:
+        order = pay_deposit(order.id, method)
+    except ValueError as e:
+        return Response({"error": str(e)}, status=400)
+
+    return Response({
+        "message": "Deposit paid",
+        "order_id": order.id,
+        "status": order.status,
+    })

@@ -1,6 +1,6 @@
 # CarHub System Documentation
 
-Last updated: 2026-12-18 (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
+Last updated: 2026-12-20 (stock, orders and cart sections checked against the code; other sections were last fully verified 2026-08-11)
 
 ## 1. Purpose of this document
 
@@ -282,9 +282,9 @@ Rules:
 - The cart does not reserve stock. Only paying the deposit does.
 - The rest of the price is paid in store when the customer receives the car.
 - The deposit is refunded if the shop cannot supply the car, and kept if the customer cancels.
-- **Planned:** one deposit per order (QR or card online, or cash recorded by staff in the order admin). Each car gets an available unit whose car model, options and features all match exactly (the oldest if several); otherwise a new `on_order` unit is created. Whoever pays first gets the in-stock car. The code goes in `cars/deposit.py`, shared by the API and the admin.
-- **Later:** stage payments for on-order cars (shipped, arrived at port) are not designed yet.
-- **Planned:** an order unpaid for one week becomes `expired` and can no longer be paid.
+- One deposit per order, paid online by QR or card (fake provider, always succeeds) or as cash recorded by staff in the order admin. The amount is the order's frozen `deposit_amount`. Each car gets an available unit whose car model, options and features all match exactly (the oldest if several), which becomes `reserved`; otherwise a new `on_order` unit is created, which stays `on_order` until staff change it. Whoever pays first gets the in-stock car (units are locked with `select_for_update`). The order becomes `reserved`. The code is in `cars/deposit.py`, shared by the API and the admin.
+- An order unpaid for 7 days becomes `expired` (checked when someone tries to pay, in the API and the admin) and can no longer be paid. In admin, a cash deposit added to an expired order is recorded, but no car is reserved and staff see a warning.
+- **Planned:** stage payments for on-order cars (shipped, arrived at port) are not designed yet.
 
 ## 8. API surface
 
@@ -315,6 +315,7 @@ All paths below are relative to the backend host.
 | PATCH | `/api/cars/cart/item/<id>/update/` | JWT | Set cart-item quantity |
 | DELETE | `/api/cars/cart/clear/` | JWT | Remove all items from the cart |
 | POST | `/api/cars/orders/place/` | JWT | Turn the cart into an order awaiting its deposit |
+| POST | `/api/cars/orders/<id>/pay-deposit/` | JWT | Pay the deposit of the customer's own order. Body `{"method": "qr_code" or "card"}`. Returns `{"message", "order_id", "status"}`; 400 `{"error": ...}` for a wrong method, an order that cannot be paid, or an expired order |
 | GET | `/api/cars/accessories/` | Public | Paginated accessory list |
 | GET | `/api/cars/accessories/<id>/` | Public | Accessory detail |
 | GET | `/api/cars/used-cars/` | Public | Paginated used-car list (`status='available'` only) |

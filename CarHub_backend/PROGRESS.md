@@ -1,6 +1,6 @@
 # CarHub Progress Tracker
 
-Last updated: 2026-12-18
+Last updated: 2026-12-20
 
 Legend: [x] done and verified · [~] partially done / has known issues · [ ] not started
 
@@ -44,9 +44,10 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 ## 5. Purchase / Checkout / Booking
 - [x] Models and admin: `Order`, `OrderItem`, `Payment`, `SiteSettings` (deposit percent)
 - [x] Place order endpoint `POST /api/cars/orders/place/` (tested in Postman 2026-12-16/17)
-- [~] Lock order admin fields that should not change after ordering (code written, needs a test in admin)
-- [ ] Pay deposit (fake provider; QR or card online, staff can record cash in store), assigning or creating a `CarUnit` - IN PROGRESS: `cars/deposit.py` created (empty). Order: shared function, fake payment endpoint, admin cash-deposit hook, locking. One deposit per order for now; stage payments for on-order cars come later.
-- [ ] Unpaid orders expire after one week (new `expired` status)
+- [x] Lock order admin fields that should not change after ordering (tested 2026-12-20 while adding cash deposits)
+- [x] Pay deposit (2026-12-20): `POST /api/cars/orders/<id>/pay-deposit/` with `{"method": "qr_code" or "card"}`; assigns an exactly matching available unit (oldest first, locked with `select_for_update`) or creates an `on_order` unit; one deposit per order. Staff cash deposit: add a `deposit`/`cash` Payment in the order admin. Code in `cars/deposit.py`. Tested in Postman and admin (in-stock and on-order paths).
+- [x] Unpaid orders expire after 7 days (2026-12-20): new `expired` status (migration 0020), checked when someone tries to pay (API and admin); an expired order cannot be paid. Tested.
+- [ ] Stage payments for on-order cars (shipped, arrived at port): designed later
 - [ ] Final payment in store
 - [ ] Cancel by customer / by shop (refund)
 - [ ] Customer order list/detail endpoints
@@ -77,7 +78,7 @@ Legend: [x] done and verified · [~] partially done / has known issues · [ ] no
 - [x] `CarUnit` model and admin: one row per physical car (available / reserved / sold / on_order)
 - [x] Auto-select free features (2026-12-18): all of them in a non-configurable category (customer cannot remove), or the only one in a configurable category (customer can remove). Works in `add_to_cart`, `calculate_configuration` and the `CarUnit` admin (pre-selected on creation). One-feature-per-category check applies only to configurable categories. Tested in Postman and admin.
 - [x] `calculate_configuration` now uses the VIP-aware base price (`base_price_for`), matching the cart (fixed 2026-12-18)
-- [ ] Assign units to orders on deposit payment (exact configuration match)
+- [x] Assign units to orders on deposit payment (exact configuration match) - see section 5
 - [ ] Suggest similar in-stock units to staff
 
 ## 8. Auth / Accounts
