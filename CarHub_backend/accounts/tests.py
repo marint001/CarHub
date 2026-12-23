@@ -70,3 +70,26 @@ class ProfileAndPasswordTests(APITestCase):
             self.assertIn('error', r.data)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('OldPass!2026'))
+
+
+class RegisterPasswordTests(APITestCase):
+    URL = '/api/accounts/register/'
+
+    def body(self, password, username='sokha'):
+        return {'username': username, 'email': 'sokha@example.com', 'password': password}
+
+    def test_weak_password_refused_and_nothing_saved(self):
+        # too short, only numbers, too common, too like the username
+        for weak in ['Ab1!', '12345678', 'password', 'sokha123']:
+            r = self.client.post(self.URL, self.body(weak), format='json')
+            self.assertEqual(r.status_code, 400, weak)
+            self.assertIn('password', r.data)
+        self.assertFalse(User.objects.filter(username='sokha').exists())
+        self.assertEqual(CustomerProfile.objects.count(), 0)
+
+    def test_good_password_registers(self):
+        r = self.client.post(self.URL, self.body('Blue-Car-2026'), format='json')
+        self.assertEqual(r.status_code, 201)
+        user = User.objects.get(username='sokha')
+        self.assertTrue(user.check_password('Blue-Car-2026'))
+        self.assertTrue(CustomerProfile.objects.filter(user=user).exists())

@@ -12829,3 +12829,88 @@ body {
 .stock-row-count { color: #2ecc71; font-size: 0.85rem; }
 .stock-row-go { color: #FFD700; font-size: 0.85rem; }
 @media (max-width: 768px) { .stock-row { flex-wrap: wrap; } }
+
+/* ===== Mobile fixes (2026-12-23) =====
+   Car, used car and stock car pages: on a phone the photo and the details stack instead of
+   sitting side by side (side by side squeezed the photo to a thumbnail and pushed the page
+   wider than the screen). Desktop is unchanged. */
+@media (max-width: 768px) {
+  .detail-main { flex-direction: column; padding: 1rem; gap: 1.25rem; }
+  .detail-gallery, .detail-info { width: 100%; min-width: 0; }
+  .detail-hero { margin: 0 1rem; padding: 1.5rem 1rem; }
+  .quick-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1rem; }
+  .quick-specs .spec-divider { display: none; }
+  .quick-spec { gap: 0.6rem; }
+  .spec-icon { font-size: 1.5rem; }
+  .detail-tabs { overflow-x: auto; }
+  .detail-tabs .tab { white-space: nowrap; }
+}
+
+/* Pages that start right under the fixed top bar (about 82px tall on desktop, 65px on phones):
+   push their content down so the Back button / title is not hidden behind it. */
+.car-detail-page,
+.accessories-page {
+  padding-top: 82px;
+}
+@media (max-width: 768px) {
+  .car-detail-page,
+  .accessories-page {
+    padding-top: 65px;
+  }
+  .compare-container {
+    padding-top: calc(65px + 1rem);
+  }
+}
+
+/* Home "Our Collection": the horizontal card rows stopped this column from shrinking,
+   which made the home page wider than the screen on desktop. */
+.content-main {
+  min-width: 0;
+}
+
+/* Contact page: a later .info-item rule (meant for the pre-owned card) spread the rows apart. */
+.contact-info .info-item {
+  justify-content: flex-start;
+}
+
+/* Cart button in the top bar, phones only (the desktop one sits in the nav links). */
+.cart-btn-mobile {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .cart-btn-mobile {
+    display: flex;
+    margin-left: auto;
+    margin-right: 0.75rem;
+    padding: 0.15rem 0.35rem;
+    font-size: 1.3rem;
+    line-height: 1;
+  }
+  .nav-links .cart-btn {
+    display: none;
+  }
+
+  /* Hero slider: the side arrows covered the text; the dots and auto-play still change slides. */
+  .hero-arrow {
+    display: none;
+  }
+
+  /* Home "Our Collection": use the full width of the phone. */
+  .collection-section {
+    padding: 3rem 1rem;
+  }
+  .collection-section .content-layout {
+    padding: 1rem 0;
+  }
+
+  /* "Available now from stock" rows: description on its own line, count and price below it. */
+  .stock-row-text {
+    flex: 1 1 calc(100% - 3rem);
+  }
+}
+
+/* Car detail pages: a checkout rule (.back-btn { flex: 1 }) stretched the Back button across the page. */
+.detail-back .back-btn {
+  flex: 0 0 auto;
+}

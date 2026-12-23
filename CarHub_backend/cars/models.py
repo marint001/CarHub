@@ -2,6 +2,8 @@ from django.db import models, IntegrityError, transaction
 from django.core.validators import MaxValueValidator, RegexValidator, MinValueValidator
 from django.core.exceptions import ValidationError
 from .code_generator import assign_code
+from .images import CompressedImageMixin
+from django.db.models.signals import post_delete
 from django.conf import settings
 import secrets
 from decimal import Decimal
@@ -345,7 +347,7 @@ class UsedCar(models.Model):
     def __str__(self):
         return f"{self.code} - {self.car} {self.year} ({self.vin[-6:]})"
 
-class UsedCarImage(models.Model):
+class UsedCarImage(CompressedImageMixin, models.Model):
     used_car = models.ForeignKey(UsedCar, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='used_car_images/')
     is_primary = models.BooleanField(default=False)
@@ -422,7 +424,7 @@ class CartItemFeature(models.Model):
     def __str__(self):
         return str(self.feature)
 
-class CarModelImage(models.Model):
+class CarModelImage(CompressedImageMixin, models.Model):
     car_model = models.ForeignKey(CarModel, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='car_images/')
     is_primary = models.BooleanField(default=False)
@@ -483,7 +485,7 @@ class Accessory(models.Model):
     def __str__(self):
         return f"{self.code} - {self.name}"
 
-class AccessoryImage(models.Model):
+class AccessoryImage(CompressedImageMixin, models.Model):
     accessory = models.ForeignKey(Accessory, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='accessory_images/')
     is_primary = models.BooleanField(default=False)
@@ -1186,3 +1188,8 @@ class WarrantyClaim(models.Model):
 
     def __str__(self):
         return f"Warranty claim #{self.id} - {self.car}"
+
+
+# Remove an image's file from disk when its row is deleted (also on cascade).
+for _image_model in (UsedCarImage, CarModelImage, AccessoryImage):
+    post_delete.connect(CompressedImageMixin.delete_image_file, sender=_image_model)

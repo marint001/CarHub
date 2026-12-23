@@ -25,7 +25,7 @@ const UserMenu = ({ onOpenAuth }) => {
   const menuItems = [
 
     { icon: '🛒', label: 'My Purchases', path: '/purchases' },
-    { icon: '❤️', label: 'My vehicle', path: '/saved' },
+    { icon: '🚗', label: 'My vehicles', path: '/my-vehicles' },
     { icon: '⚙️', label: 'Settings', path: '/settings' }
   ];
 
