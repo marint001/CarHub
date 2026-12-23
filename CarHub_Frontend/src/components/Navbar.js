@@ -87,6 +87,12 @@ const Navbar = () => {
             <UserMenu onOpenAuth={() => setShowAuthModal(true)} />
           </div>
           
+          {/* Phones only (see .cart-btn-mobile in global.css): the cart stays one tap away in the top bar. */}
+          <button className="cart-btn cart-btn-mobile" onClick={toggleCart} aria-label="Cart">
+            🛒
+            {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
+          </button>
+
           <div className="hamburger" onClick={toggleMenu}>
             {isOpen ? '✕' : '☰'}
           </div>

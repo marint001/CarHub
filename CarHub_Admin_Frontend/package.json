@@ -38,5 +38,11 @@
   "allowScripts": {
     "core-js@3.49.0": true,
     "core-js-pure@3.49.0": true
+  },
+  "eslintConfig": {
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ]
   }
 }

@@ -84,8 +84,8 @@ const AuthModal = ({ isOpen, onClose }) => {
       setError('The two passwords do not match.');
       return;
     }
-    if (registerForm.password.length < 6) {
-      setError('The password must be at least 6 characters.');
+    if (registerForm.password.length < 8) {
+      setError('The password must be at least 8 characters, not only numbers.');
       return;
     }
     setLoading(true);
@@ -198,7 +198,7 @@ const AuthModal = ({ isOpen, onClose }) => {
                     />
                   </div>
                   <PasswordInput
-                    placeholder="Password (at least 6 characters)"
+                    placeholder="Password (at least 8 characters)"
                     value={registerForm.password}
                     onChange={editRegister('password')}
                     show={showPassword}
