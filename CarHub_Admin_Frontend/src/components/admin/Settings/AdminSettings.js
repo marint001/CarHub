@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../../context/AuthContext';
 import { getShopSettings, saveShopSettings } from '../services/settings';
+import { ACCENTS, useTheme } from '../../../theme';
+import { FaSun, FaMoon } from 'react-icons/fa';
 import { 
   FaSave, 
   FaUser, 
@@ -119,22 +121,12 @@ const AdminSettings = () => {
     }
   };
 
-  const [selectedTheme, setSelectedTheme] = useState('yellow');
+  const [theme, setTheme] = useTheme();
   const [loading, setLoading] = useState({
     profile: false,
     password: false
   });
 
-  const themes = [
-    { id: 'yellow', color: '#FFD700', label: 'Gold' },
-    { id: 'blue', color: '#3B82F6', label: 'Blue' },
-    { id: 'red', color: '#EF4444', label: 'Red' },
-    { id: 'green', color: '#10B981', label: 'Green' },
-    { id: 'purple', color: '#8B5CF6', label: 'Purple' },
-    { id: 'pink', color: '#EC4899', label: 'Pink' },
-    { id: 'orange', color: '#F59E0B', label: 'Orange' },
-    { id: 'teal', color: '#14B8A6', label: 'Teal' }
-  ];
 
   const handleProfileSubmit = (e) => {
     e.preventDefault();
@@ -193,10 +185,6 @@ const AdminSettings = () => {
     toast.success(`${key.charAt(0).toUpperCase() + key.slice(1)} notifications ${!notifications[key] ? 'enabled' : 'disabled'}`);
   };
 
-  const handleThemeChange = (themeId) => {
-    setSelectedTheme(themeId);
-    toast.success(`Theme changed to ${themes.find(t => t.id === themeId)?.label}`);
-  };
 
   // Get user initials for avatar
   const getInitials = (name) => {
@@ -560,48 +548,48 @@ const AdminSettings = () => {
           </div>
           <div className="settings-form">
             <div className="theme-info">
-              <p>Choose your preferred color theme for the admin panel</p>
+              <p>Saved in this browser. Each staff member can pick their own.</p>
               <span className="active-theme">
-                Active: <strong>{themes.find(t => t.id === selectedTheme)?.label}</strong>
+                Active: <strong>{theme.mode === 'light' ? 'Light' : 'Dark'} · {ACCENTS.find((a) => a.id === theme.accent)?.label}</strong>
               </span>
             </div>
-            
+
+            <div className="mode-switch">
+              <button type="button" className={`mode-option ${theme.mode === 'dark' ? 'active' : ''}`} onClick={() => setTheme({ mode: 'dark' })}>
+                <FaMoon /> Dark
+              </button>
+              <button type="button" className={`mode-option ${theme.mode === 'light' ? 'active' : ''}`} onClick={() => setTheme({ mode: 'light' })}>
+                <FaSun /> Light
+              </button>
+            </div>
+
             <div className="theme-grid">
-              {themes.map((theme) => (
+              {ACCENTS.map((a) => (
                 <button
-                  key={theme.id}
-                  className={`theme-option ${selectedTheme === theme.id ? 'active' : ''}`}
-                  onClick={() => handleThemeChange(theme.id)}
-                  style={{ 
-                    '--theme-color': theme.color,
-                    background: theme.color
-                  }}
+                  type="button"
+                  key={a.id}
+                  className={`theme-option ${theme.accent === a.id ? 'active' : ''}`}
+                  onClick={() => setTheme({ accent: a.id })}
+                  style={{ '--theme-color': a.color }}
                 >
-                  <div className="theme-preview" style={{ background: theme.color }}>
-                    {selectedTheme === theme.id && <FaCheckCircle className="theme-check" />}
+                  <div className="theme-preview" style={{ background: a.color }}>
+                    {theme.accent === a.id && <FaCheckCircle className="theme-check" />}
                   </div>
-                  <span className="theme-label">{theme.label}</span>
+                  <span className="theme-label">{a.label}</span>
                 </button>
               ))}
             </div>
 
             <div className="theme-preview-card">
-              <div className="preview-header" style={{ 
-                background: selectedTheme === 'yellow' ? '#0a0a0a' : '#1a1a1a',
-                borderColor: themes.find(t => t.id === selectedTheme)?.color 
-              }}>
+              <div className="preview-header">
                 <span>Preview</span>
-                <span className="preview-badge" style={{ 
-                  background: themes.find(t => t.id === selectedTheme)?.color,
-                  color: selectedTheme === 'yellow' ? '#0a0a0a' : '#ffffff'
-                }}>Theme</span>
+                <span className="preview-badge">Badge</span>
               </div>
               <div className="preview-body">
-                <div className="preview-card" style={{ borderColor: themes.find(t => t.id === selectedTheme)?.color }}>
-                  <div className="preview-title" style={{ color: themes.find(t => t.id === selectedTheme)?.color }}>
-                    Sample Card
-                  </div>
-                  <div className="preview-text">This is how your theme will look</div>
+                <div className="preview-card">
+                  <div className="preview-title">Sample card</div>
+                  <div className="preview-text">Buttons, the active menu item and highlights use this color.</div>
+                  <button type="button" className="btn btn-primary" style={{ marginTop: 10 }}>Button</button>
                 </div>
               </div>
             </div>

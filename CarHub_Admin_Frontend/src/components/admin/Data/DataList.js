@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
 import ConfirmDialog from '../../common/ConfirmDialog';
 import { getMeta, listRows, deleteRow } from '../services/crud';
+import { PAGE_HELP, singular } from './labels';
 
 export const renderCell = (row, name, fieldsByName) => {
   const f = fieldsByName[name];
@@ -74,8 +75,9 @@ const DataList = () => {
             )}
           </p>
         </div>
-        <Link to={`/admin/data/${slug}/new${qs}`} className="btn btn-primary"><FaPlus /> Add</Link>
+        <Link to={`/admin/data/${slug}/new${qs}`} className="btn btn-primary"><FaPlus /> Add {singular(slug) === 'item' ? '' : singular(slug)}</Link>
       </div>
+      {PAGE_HELP[slug] && <p className="page-help">{PAGE_HELP[slug]}</p>}
 
       <div className="filter-bar">
         <div className="filter-search">

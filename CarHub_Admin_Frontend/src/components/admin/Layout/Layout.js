@@ -14,7 +14,7 @@ const Layout = () => {
   };
 
   return (
-    <div className="flex h-screen" style={{ background: '#0a0a0a' }}>
+    <div className="flex h-screen" style={{ background: 'var(--bg)' }}>
       <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} collapsed={collapsed} />
       
       <div className={`flex-1 flex flex-col overflow-hidden main-content ${collapsed ? 'sidebar-collapsed' : ''}`}>

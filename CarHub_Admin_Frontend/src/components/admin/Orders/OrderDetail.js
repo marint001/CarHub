@@ -247,7 +247,7 @@ const OrderDetail = () => {
           )}
 
           {cancelPreview && (
-            <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+            <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(var(--fg-rgb),0.1)' }}>
               <h4 style={{ margin: '0 0 8px' }}>Cancel this order</h4>
               <p style={{ opacity: 0.85, fontSize: 14, margin: '4px 0' }}>Customer asked: {cancelPreview.customer.message}</p>
               <p style={{ opacity: 0.85, fontSize: 14, margin: '4px 0' }}>Shop cancels: {cancelPreview.shop.message}</p>

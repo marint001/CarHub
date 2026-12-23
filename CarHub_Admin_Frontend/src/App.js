@@ -11,6 +11,12 @@ import Dashboard from './components/admin/Dashboard/Dashboard';
 import CarList from './components/admin/Cars/CarList';
 import CarForm from './components/admin/Cars/CarForm';
 import CarDetail from './components/admin/Cars/CarDetail'; // Import CarDetail
+import NewCarWizard from './components/admin/Cars/NewCarWizard';
+import PurchaseList from './components/admin/Purchases/PurchaseList';
+import PurchaseNew from './components/admin/Purchases/PurchaseNew';
+import PurchaseDetail from './components/admin/Purchases/PurchaseDetail';
+import SupplierList from './components/admin/Suppliers/SupplierList';
+import SupplierDetail from './components/admin/Suppliers/SupplierDetail';
 import OrderList from './components/admin/Orders/OrderList';
 import OrderDetail from './components/admin/Orders/OrderDetail';
 import OrderNew from './components/admin/Orders/OrderNew';
@@ -32,8 +38,10 @@ import ProtectedRoute from './components/common/ProtectedRoute';
 
 // Context
 import { AuthProvider } from './context/AuthContext';
+import { useTheme } from './theme';
 
 function App() {
+  const [theme] = useTheme();
   return (
     <AuthProvider>
       <Router>
@@ -52,6 +60,12 @@ function App() {
               <Route path="cars/new" element={<CarForm />} />
               <Route path="cars/edit/:id" element={<CarForm />} />
               <Route path="cars/:id" element={<CarDetail />} /> {/* Add this route */}
+              <Route path="new-cars/:id" element={<NewCarWizard />} />
+              <Route path="purchases" element={<PurchaseList />} />
+              <Route path="purchases/new" element={<PurchaseNew />} />
+              <Route path="purchases/:id" element={<PurchaseDetail />} />
+              <Route path="suppliers" element={<SupplierList />} />
+              <Route path="suppliers/:id" element={<SupplierDetail />} />
               <Route path="orders" element={<OrderList />} />
               <Route path="orders/new" element={<OrderNew />} />
               <Route path="orders/:id" element={<OrderDetail />} />
@@ -75,7 +89,7 @@ function App() {
             
             <Route path="*" element={<Navigate to="/admin" />} />
           </Routes>
-          <ToastContainer position="top-right" autoClose={3000} />
+          <ToastContainer position="top-right" autoClose={3000} theme={theme.mode} />
         </div>
       </Router>
     </AuthProvider>

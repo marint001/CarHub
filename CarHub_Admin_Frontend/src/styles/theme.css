@@ -1,0 +1,84 @@
+/* ============================================
+   Theme colors. admin.css uses only these variables, so changing
+   <html data-theme="dark|light" data-accent="gold|blue|..."> recolors the whole app.
+   Set by src/theme.js (Settings page, sun/moon button in the top bar).
+   ============================================ */
+
+/* ---- Dark (default) ---- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --bg-rgb: 10, 10, 10;
+  --surface: #1a1a1a;
+  --surface-2: #222222;
+  --line: #2a2a2a;
+  --line-strong: #3a3a3a;
+  --text: #ffffff;
+  --text-2: #b0b0b0;
+  --text-3: #888888;
+  --text-4: #666666;
+  --fg-rgb: 255, 255, 255;
+  --accent-text: var(--accent-text-dark);
+}
+
+/* ---- Light ---- */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f4f6;
+  --bg-rgb: 243, 244, 246;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --line: #e5e7eb;
+  --line-strong: #d1d5db;
+  --text: #111827;
+  --text-2: #374151;
+  --text-3: #6b7280;
+  --text-4: #9ca3af;
+  --fg-rgb: 0, 0, 0;
+  --accent-text: var(--accent-text-light);
+}
+
+/* ---- Accent colors ----
+   accent = buttons, active menu item   on-accent = text on top of the accent
+   accent-text-dark / -light = accent-colored text on a dark / light page (readable shade) */
+:root,
+[data-accent="gold"] {
+  --accent: #FFD700; --accent-rgb: 255, 215, 0; --accent-dark: #F0C000; --accent-darker: #D4A800; --accent-light: #FFE44D;
+  --accent-text-dark: #FFD700; --accent-text-light: #8A6D00; --on-accent: #0a0a0a;
+}
+[data-accent="blue"] {
+  --accent: #3B82F6; --accent-rgb: 59, 130, 246; --accent-dark: #2563EB; --accent-darker: #1D4ED8; --accent-light: #60A5FA;
+  --accent-text-dark: #60A5FA; --accent-text-light: #1D4ED8; --on-accent: #ffffff;
+}
+[data-accent="red"] {
+  --accent: #EF4444; --accent-rgb: 239, 68, 68; --accent-dark: #DC2626; --accent-darker: #B91C1C; --accent-light: #F87171;
+  --accent-text-dark: #F87171; --accent-text-light: #B91C1C; --on-accent: #ffffff;
+}
+[data-accent="green"] {
+  --accent: #10B981; --accent-rgb: 16, 185, 129; --accent-dark: #059669; --accent-darker: #047857; --accent-light: #34D399;
+  --accent-text-dark: #34D399; --accent-text-light: #047857; --on-accent: #0a0a0a;
+}
+[data-accent="purple"] {
+  --accent: #8B5CF6; --accent-rgb: 139, 92, 246; --accent-dark: #7C3AED; --accent-darker: #6D28D9; --accent-light: #A78BFA;
+  --accent-text-dark: #A78BFA; --accent-text-light: #6D28D9; --on-accent: #ffffff;
+}
+[data-accent="pink"] {
+  --accent: #EC4899; --accent-rgb: 236, 72, 153; --accent-dark: #DB2777; --accent-darker: #BE185D; --accent-light: #F472B6;
+  --accent-text-dark: #F472B6; --accent-text-light: #BE185D; --on-accent: #ffffff;
+}
+[data-accent="orange"] {
+  --accent: #F59E0B; --accent-rgb: 245, 158, 11; --accent-dark: #D97706; --accent-darker: #B45309; --accent-light: #FBBF24;
+  --accent-text-dark: #FBBF24; --accent-text-light: #B45309; --on-accent: #0a0a0a;
+}
+[data-accent="teal"] {
+  --accent: #14B8A6; --accent-rgb: 20, 184, 166; --accent-dark: #0D9488; --accent-darker: #0F766E; --accent-light: #2DD4BF;
+  --accent-text-dark: #2DD4BF; --accent-text-light: #0F766E; --on-accent: #0a0a0a;
+}
+
+html, body { background: var(--bg); color: var(--text); }
+
+/* Light mode: softer shadows than the dark theme's heavy black ones */
+[data-theme="light"] .sidebar,
+[data-theme="light"] .header { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); }
+[data-theme="light"] .Toastify__toast { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); }

@@ -3,7 +3,11 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
+import './styles/theme.css';
 import './styles/admin.css';
+import { applyTheme, getTheme } from './theme';
+
+applyTheme(getTheme()); // before the first render, so the page never flashes the wrong colors
 
 
 

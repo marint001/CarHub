@@ -1,79 +1,144 @@
 import React, { useState, useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  FaCar,
-  FaTachometerAlt,
-  FaUsers,
-  FaCog,
-  FaSignOutAlt,
-  FaEnvelope,
-  FaChartLine,
-  FaShieldAlt,
-  FaShoppingCart,
-  FaDatabase,
-  FaTags,
-  FaCogs,
-  FaPalette,
-  FaListUl,
-  FaLayerGroup,
-  FaCircle,
-  FaImage,
-  FaRuler,
-  FaWrench,
-  FaPlug,
-  FaBolt,
-  FaTruck,
-  FaBoxOpen,
-  FaHandshake,
-  FaTools,
-  FaCarSide,
+  FaCar, FaTachometerAlt, FaCog, FaSignOutAlt, FaEnvelope, FaChartLine, FaShieldAlt, FaShoppingCart,
+  FaTags, FaCogs, FaPalette, FaListUl, FaLayerGroup, FaCircle, FaRuler, FaWrench, FaPlug, FaBolt,
+  FaTruck, FaBoxOpen, FaHandshake, FaTools, FaCarSide, FaPlus, FaWarehouse, FaChevronDown, FaChevronRight,
+  FaCashRegister, FaTicketAlt, FaIdBadge, FaClipboardList, FaDotCircle,
 } from 'react-icons/fa';
 import { useAuth } from '../../../context/AuthContext';
-import { getResources } from '../services/crud';
 
-const RESOURCE_ICONS = {
-  'brands': <FaTags />, 'cars': <FaCar />, 'car-models': <FaCar />,
-  'engines': <FaCogs />, 'transmissions': <FaWrench />, 'brakes': <FaCircle />, 'exhausts': <FaPlug />,
-  'colors': <FaPalette />, 'feature-categories': <FaLayerGroup />, 'features': <FaListUl />,
-  'wheel-designs': <FaCircle />, 'wheel-sizes': <FaRuler />, 'tyres': <FaCircle />,
-  'tyre-sizes': <FaRuler />, 'wheel-packages': <FaCircle />,
-  'model-engines': <FaCogs />, 'model-transmissions': <FaWrench />, 'model-brakes': <FaCircle />,
-  'model-exhausts': <FaPlug />, 'model-wheel-packages': <FaCircle />, 'model-colors': <FaPalette />,
-  'model-features': <FaListUl />, 'model-specs': <FaRuler />, 'model-images': <FaImage />,
-  'accessories': <FaBolt />, 'accessory-images': <FaImage />, 'accessory-compatibility': <FaLayerGroup />,
-  'deliveries': <FaTruck />, 'suppliers': <FaBoxOpen />, 'purchases': <FaBoxOpen />, 'purchase-items': <FaListUl />, 'referral-codes': <FaHandshake />, 'service-types': <FaTools />, 'order-accessories': <FaShoppingCart />,
+// The whole menu. Each section can be folded; the open/closed state is remembered in the browser.
+// match(pathname) = optional custom rule for when a link is highlighted.
+const startsWith = (p, base) => p === base || p.startsWith(`${base}/`);
+
+const SECTIONS = [
+  {
+    title: 'Overview',
+    items: [
+      { path: '/admin/dashboard', icon: <FaTachometerAlt />, label: 'Dashboard' },
+      { path: '/admin/reports', icon: <FaChartLine />, label: 'Reports' },
+    ],
+  },
+  {
+    title: 'Sales',
+    items: [
+      { path: '/admin/orders', icon: <FaShoppingCart />, label: 'Orders', match: (p) => startsWith(p, '/admin/orders') && p !== '/admin/orders/new' },
+      { path: '/admin/orders/new', icon: <FaCashRegister />, label: 'New sale (in store)' },
+      { path: '/admin/data/deliveries', icon: <FaTruck />, label: 'Deliveries' },
+      { path: '/admin/commissions', icon: <FaHandshake />, label: 'Commissions' },
+      { path: '/admin/data/referral-codes', icon: <FaTicketAlt />, label: 'Referral codes' },
+      { path: '/admin/leads', icon: <FaEnvelope />, label: 'Leads' },
+    ],
+  },
+  {
+    title: 'New cars',
+    items: [
+      { path: '/admin/new-cars/new', icon: <FaPlus />, label: 'Add a new car' },
+      {
+        path: '/admin/data/car-models', icon: <FaCar />, label: 'All new cars',
+        match: (p) => startsWith(p, '/admin/data/car-models') || (startsWith(p, '/admin/new-cars') && p !== '/admin/new-cars/new'),
+      },
+      { path: '/admin/units', icon: <FaWarehouse />, label: 'Cars in stock' },
+    ],
+  },
+  {
+    title: 'Used cars',
+    items: [
+      { path: '/admin/cars', icon: <FaCarSide />, label: 'All used cars' },
+    ],
+  },
+  {
+    title: 'Brands & names',
+    items: [
+      { path: '/admin/data/brands', icon: <FaTags />, label: 'Brands' },
+      { path: '/admin/data/cars', icon: <FaIdBadge />, label: 'Car names' },
+    ],
+  },
+  {
+    title: 'Car parts',
+    items: [
+      { path: '/admin/data/engines', icon: <FaCogs />, label: 'Engines' },
+      { path: '/admin/data/transmissions', icon: <FaWrench />, label: 'Transmissions' },
+      { path: '/admin/data/brakes', icon: <FaDotCircle />, label: 'Brakes' },
+      { path: '/admin/data/exhausts', icon: <FaPlug />, label: 'Exhausts' },
+      { path: '/admin/data/colors', icon: <FaPalette />, label: 'Colors' },
+      { path: '/admin/data/wheel-packages', icon: <FaCircle />, label: 'Wheel packages' },
+      { path: '/admin/data/wheel-designs', icon: <FaCircle />, label: 'Wheel designs' },
+      { path: '/admin/data/wheel-sizes', icon: <FaRuler />, label: 'Wheel sizes' },
+      { path: '/admin/data/tyres', icon: <FaCircle />, label: 'Tyres' },
+      { path: '/admin/data/tyre-sizes', icon: <FaRuler />, label: 'Tyre sizes' },
+    ],
+  },
+  {
+    title: 'Features',
+    items: [
+      { path: '/admin/data/feature-categories', icon: <FaLayerGroup />, label: 'Feature groups' },
+      { path: '/admin/data/features', icon: <FaListUl />, label: 'Features' },
+    ],
+  },
+  {
+    title: 'Accessories',
+    items: [
+      { path: '/admin/data/accessories', icon: <FaBolt />, label: 'Accessories' },
+    ],
+  },
+  {
+    title: 'Buying stock',
+    items: [
+      { path: '/admin/purchases/new', icon: <FaPlus />, label: 'New purchase' },
+      {
+        path: '/admin/purchases', icon: <FaClipboardList />, label: 'Purchases',
+        match: (p) => (startsWith(p, '/admin/purchases') && p !== '/admin/purchases/new') || startsWith(p, '/admin/data/purchases'),
+      },
+      { path: '/admin/suppliers', icon: <FaBoxOpen />, label: 'Suppliers', match: (p) => startsWith(p, '/admin/suppliers') || startsWith(p, '/admin/data/suppliers') },
+    ],
+  },
+  {
+    title: 'Service',
+    items: [
+      { path: '/admin/service', icon: <FaTools />, label: 'Service jobs' },
+      { path: '/admin/customer-cars', icon: <FaCarSide />, label: 'Customer cars' },
+      { path: '/admin/warranty', icon: <FaShieldAlt />, label: 'Warranty claims' },
+      { path: '/admin/data/service-types', icon: <FaListUl />, label: 'Service prices' },
+    ],
+  },
+  {
+    title: 'System',
+    items: [
+      { path: '/admin/settings', icon: <FaCog />, label: 'Settings' },
+    ],
+  },
+];
+
+const isActive = (item, p) => (item.match ? item.match(p) : startsWith(p, item.path));
+
+const STORAGE_KEY = 'adminSidebarSections';
+const DEFAULT_OPEN = { Overview: true, Sales: true, 'New cars': true, 'Used cars': true };
+
+const loadOpen = () => {
+  try { return { ...DEFAULT_OPEN, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') }; } catch (e) { return DEFAULT_OPEN; }
 };
 
 const Sidebar = ({ sidebarOpen, setSidebarOpen, collapsed }) => {
   const { logout } = useAuth();
-  const [groups, setGroups] = useState({});
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(loadOpen);
 
+  // Always unfold the section of the page you are on
   useEffect(() => {
-    getResources().then((list) => {
-      const g = {};
-      list.forEach((r) => { (g[r.group] = g[r.group] || []).push(r); });
-      setGroups(g);
-    }).catch(() => {});
-  }, []);
+    const current = SECTIONS.find((s) => s.items.some((i) => isActive(i, pathname)));
+    if (current && !open[current.title]) setOpen((o) => ({ ...o, [current.title]: true }));
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const menuItems = [
-    { path: '/admin/dashboard', icon: <FaTachometerAlt />, label: 'Dashboard', badge: 'Live' },
-    { path: '/admin/cars', icon: <FaCar />, label: 'Cars' },
-    { path: '/admin/orders', icon: <FaShoppingCart />, label: 'Orders' },
-    { path: '/admin/units', icon: <FaLayerGroup />, label: 'Car Units' },
-    { path: '/admin/service', icon: <FaTools />, label: 'Service jobs' },
-    { path: '/admin/customer-cars', icon: <FaCarSide />, label: 'Customer cars' },
-    { path: '/admin/warranty', icon: <FaShieldAlt />, label: 'Warranty claims' },
-    { path: '/admin/leads', icon: <FaEnvelope />, label: 'Leads' },
-    { path: '/admin/reports', icon: <FaChartLine />, label: 'Reports' },
-    { path: '/admin/commissions', icon: <FaHandshake />, label: 'Commissions' },
-    { path: '/admin/settings', icon: <FaCog />, label: 'Settings' },
-  ];
+  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(open)); }, [open]);
+
+  const toggle = (title) => setOpen((o) => ({ ...o, [title]: !o[title] }));
 
   return (
     <>
       {!sidebarOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-20 lg:hidden sidebar-overlay"
           style={{ background: 'rgba(0,0,0,0.8)' }}
           onClick={() => setSidebarOpen(true)}
@@ -88,36 +153,34 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, collapsed }) => {
         </div>
 
         <nav className="sidebar-nav">
-          {menuItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              title={item.label}
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              <span className="nav-label">{item.label}</span>
-              {item.badge && (
-                <span className="nav-badge">{item.badge}</span>
-              )}
-            </NavLink>
-          ))}
-          {Object.entries(groups).map(([group, items]) => (
-            <div key={group}>
-              <div className="nav-group-title">{group}</div>
-              {items.map((r) => (
-                <NavLink
-                  key={r.slug}
-                  to={`/admin/data/${r.slug}`}
-                  title={r.label}
-                  className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          {SECTIONS.map((section) => {
+            const isOpen = collapsed || open[section.title];
+            const hasActive = section.items.some((i) => isActive(i, pathname));
+            return (
+              <div key={section.title} className="nav-section">
+                <button
+                  type="button"
+                  className={`nav-group-title nav-group-toggle ${hasActive ? 'has-active' : ''}`}
+                  onClick={() => toggle(section.title)}
+                  aria-expanded={!!isOpen}
                 >
-                  <span className="nav-icon">{RESOURCE_ICONS[r.slug] || <FaDatabase />}</span>
-                  <span className="nav-label">{r.label}</span>
-                </NavLink>
-              ))}
-            </div>
-          ))}
+                  <span>{section.title}</span>
+                  {isOpen ? <FaChevronDown /> : <FaChevronRight />}
+                </button>
+                {isOpen && section.items.map((item) => (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    title={item.label}
+                    className={`nav-link ${isActive(item, pathname) ? 'active' : ''}`}
+                  >
+                    <span className="nav-icon">{item.icon}</span>
+                    <span className="nav-label">{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="sidebar-footer">
