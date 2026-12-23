@@ -321,23 +321,30 @@ const Reports = () => {
   const [draft, setDraft] = useState(DEFAULT_FILTERS);    // what is typed in the filter bar
   const [applied, setApplied] = useState(DEFAULT_FILTERS); // what the report was loaded with
   const [options, setOptions] = useState({ brands: [], suppliers: [], purchase_statuses: [] });
-  const [data, setData] = useState(null);
+  // The loaded report remembers which tab it belongs to, so a tab is never drawn with another tab's data.
+  const [result, setResult] = useState({ tab: null, data: null });
   const [loading, setLoading] = useState(true);
 
   const current = TABS.find((t) => t.key === tab);
+  const data = result.tab === tab ? result.data : null;
 
   useEffect(() => {
     getReportOptions().then(setOptions).catch(() => {});
   }, []);
 
   useEffect(() => {
+    let stale = false; // ignore an old answer that arrives after the user switched tab again
     setLoading(true);
-    setData(null);
     const params = Object.fromEntries(current.filters.map((f) => [f, applied[f]]));
     getReport(tab, params)
-      .then(setData)
-      .catch((e) => toast.error(e.response?.data?.error || 'Failed to load the report'))
-      .finally(() => setLoading(false));
+      .then((d) => { if (!stale) setResult({ tab, data: d }); })
+      .catch((e) => {
+        if (stale) return;
+        setResult({ tab, data: null });
+        toast.error(e.response?.data?.error || e.response?.data?.detail || `Failed to load the report (${e.response?.status || e.message})`);
+      })
+      .finally(() => { if (!stale) setLoading(false); });
+    return () => { stale = true; };
   }, [tab, applied, current]);
 
   const set = (key) => (e) => setDraft({ ...draft, [key]: e.target.value });

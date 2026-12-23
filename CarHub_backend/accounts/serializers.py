@@ -1,4 +1,6 @@
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from .models import CustomerProfile
 
@@ -27,6 +29,17 @@ class CustomerRegisterSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'password': {'write_only': True}
         }
+
+    def validate(self, attrs):
+        # Same rules as change-password (AUTH_PASSWORD_VALIDATORS in settings.py): at least 8 characters,
+        # not too common, not only numbers, not too like the username or email.
+        # An unsaved User is passed so the "too like the username" rule can compare with it.
+        candidate = User(username=attrs.get('username', ''), email=attrs.get('email', ''))
+        try:
+            validate_password(attrs.get('password', ''), candidate)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({'password': [' '.join(e.messages)]})
+        return attrs
 
     def create(self, validated_data):
         phone = validated_data.pop('phone', '')

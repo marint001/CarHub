@@ -20,5 +20,5 @@ const STATUS_STYLE = {
   expired: { bg: 'rgba(136,136,136,0.15)', text: '#777777' },
 };
 export const statusStyle = (s) => STATUS_STYLE[s] || STATUS_STYLE.pending_deposit;
-export const statusLabel = (s) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+export const statusLabel = (s) => (s == null || s === '' ? '—' : String(s)).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 export const money = (v) => `$${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
