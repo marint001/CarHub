@@ -6,7 +6,8 @@ from django.contrib import messages
 from .auto_select import only_choice_features, standard_features
 from .models import (OrderUsedCar, ReferralCode, Commission, CustomerCar, ServiceType, ServiceJob, ServiceJobLine, ServicePayment, WarrantyClaim, Brand, Car, CarModel, CarUnit, Engine, CarModelEngine, FeatureCategory, Feature, Payment, Transmission, CarModelTransmission, Brake, CarModelBrake, Exhaust, CarModelExhaust, CarModelWheelPackage,
                       WheelPackage, WheelDesign, Tyre, WheelSize, TyreSize, Color, CarModelFeature, CarModelSpecification, CarModelImage, UsedCar, UsedCarImage, Accessory, AccessoryImage, AccessoryCompatibility, 
-                      CarModelColor, SiteSettings, Order, OrderItem, Supplier, Purchase, PurchaseItem, OrderAccessory, Delivery)
+                      CarModelColor, SiteSettings, Order, OrderItem, Supplier, Purchase, PurchaseItem, OrderAccessory, Delivery,
+                      SupplierPayment)
 from .deposit import confirm_deposit, expire_if_overdue
 from .purchasing import receive_purchase, cancel_purchase
 from .final_payment import check_final_payment_allowed, complete_if_paid
@@ -770,11 +771,23 @@ class PurchaseItemInline(admin.TabularInline):
     model = PurchaseItem
     extra = 1
 
+class SupplierPaymentInline(admin.TabularInline):
+    # read-only here: payments are added in the admin React app (Purchases page), which checks the amounts
+    model = SupplierPayment
+    extra = 0
+    can_delete = False
+    readonly_fields = ['kind', 'method', 'amount', 'paid_on', 'note', 'created_by']
+    fields = readonly_fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 class PurchaseAdmin(admin.ModelAdmin):
-    list_display = ['id', 'supplier', 'status', 'expected_date', 'received_date', 'total_cost']
+    list_display = ['id', 'supplier', 'status', 'expected_date', 'received_date', 'total_cost', 'amount_paid', 'balance_due']
     list_filter = ['status', 'supplier']
     search_fields = ['supplier__name', 'note']
-    inlines = [PurchaseItemInline]
+    inlines = [PurchaseItemInline, SupplierPaymentInline]
     readonly_fields = ['status', 'received_date']
     actions = ['mark_received', 'mark_cancelled']
 

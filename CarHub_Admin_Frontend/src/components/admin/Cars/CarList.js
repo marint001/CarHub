@@ -57,12 +57,13 @@ const CarList = () => {
       {/* Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Cars</h1>
-          <p className="page-subtitle">Manage your vehicle inventory</p>
+          <h1 className="page-title">Used cars</h1>
+          <p className="page-subtitle">Every used car, on sale or sold. New ones come in through a purchase.</p>
         </div>
-        <Link to="/admin/cars/new" className="btn btn-primary">
-          <FaPlus /> Add New Car
-        </Link>
+        <div className="header-actions wizard-next-links">
+          <Link to="/admin/cars/new" className="btn btn-secondary" title="Only for a car not bought from a supplier">Add by hand</Link>
+          <Link to="/admin/purchases/new" className="btn btn-primary"><FaPlus /> New purchase</Link>
+        </div>
       </div>
 
       {/* Filters */}

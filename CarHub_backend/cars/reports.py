@@ -18,8 +18,8 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from .deposit import ORDER_EXPIRY_DAYS
-from .models import (Accessory, Brand, CarUnit, Order, Payment, PurchaseItem, Purchase, Supplier, UsedCar,
-                     PURCHASE_OPTION_FIELDS)
+from .models import (Accessory, Brand, CarUnit, Order, Payment, PurchaseItem, Purchase, Supplier, SupplierPayment,
+                     UsedCar, PURCHASE_OPTION_FIELDS)
 
 ZERO = Decimal('0.00')
 OPEN_STATUSES = (Order.Status.RESERVED, Order.Status.READY_FOR_PICKUP)
@@ -396,6 +396,28 @@ def money_report(params):
     def total(rows, key):
         return money(sum((Decimal(r[key]) for r in rows), ZERO))
 
+    # ---- suppliers (money going out) ----
+    # paid in the date range (by the payment date), refunds from suppliers subtract
+    sp = SupplierPayment.objects.all()
+    if start:
+        sp = sp.filter(paid_on__gte=start)
+    if end:
+        sp = sp.filter(paid_on__lte=end)
+    supplier_out = {'total': ZERO, 'count': 0, 'cash': ZERO, 'bank_transfer': ZERO, 'card': ZERO, 'refunds': ZERO}
+    for p in sp:
+        if p.kind == SupplierPayment.Kind.REFUND:
+            supplier_out['refunds'] += p.amount
+            continue
+        supplier_out['total'] += p.amount
+        supplier_out['count'] += 1
+        supplier_out[p.method] += p.amount
+    # still owed to suppliers (today, whatever the date range); cancelled purchases owe nothing
+    purchases = Purchase.objects.exclude(status=Purchase.Status.CANCELLED).select_related('supplier').prefetch_related(
+        'items', 'supplier_payments').order_by('created_at')
+    owed = [{'purchase_id': pu.id, 'supplier': pu.supplier.name, 'status': pu.status, 'created_at': pu.created_at,
+             'total': money(pu.total_cost), 'paid': money(pu.amount_paid), 'balance_due': money(pu.balance_due)}
+            for pu in purchases if pu.balance_due > 0]
+
     return {
         'payments': {k: {kk: (vv if kk == 'count' else money(vv)) for kk, vv in v.items()} for k, v in by_kind.items()},
         'summary': {
@@ -406,7 +428,12 @@ def money_report(params):
             'refunds_owed': total(refunds_owed, 'refund_due'),
             'to_collect': total(to_collect, 'balance_due'),
             'awaiting_deposits': total(awaiting, 'deposit_amount'),
+            'paid_to_suppliers': money(supplier_out['total'] - supplier_out['refunds']),
+            'owed_to_suppliers': total(owed, 'balance_due'),
+            'net_after_suppliers': money(net - supplier_out['total'] + supplier_out['refunds']),
         },
+        'supplier_payments': {k: (v if k == 'count' else money(v)) for k, v in supplier_out.items()},
+        'owed_to_suppliers': owed,
         'deposits_kept': kept,
         'refunds_owed': refunds_owed,
         'to_collect': to_collect,

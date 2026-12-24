@@ -1,10 +1,12 @@
 import React from 'react';
-import { FaBars, FaSearch, FaShieldAlt } from 'react-icons/fa';
+import { FaBars, FaSearch, FaShieldAlt, FaSun, FaMoon } from 'react-icons/fa';
+import { useTheme } from '../../../theme';
 import { useAuth } from '../../../context/AuthContext';
 import NotificationDropdown from '../../common/NotificationDropdown';
 
 const Header = ({ sidebarOpen, setSidebarOpen, toggleCollapsed }) => {
   const { user } = useAuth();
+  const [theme, setTheme] = useTheme();
 
   // Get user initials
   const getInitials = (name) => {
@@ -30,6 +32,14 @@ const Header = ({ sidebarOpen, setSidebarOpen, toggleCollapsed }) => {
       </div>
 
       <div className="header-right">
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={() => setTheme({ mode: theme.mode === 'light' ? 'dark' : 'light' })}
+          title={theme.mode === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+        >
+          {theme.mode === 'light' ? <FaMoon /> : <FaSun />}
+        </button>
         {/* Notification Dropdown */}
         <NotificationDropdown />
         
