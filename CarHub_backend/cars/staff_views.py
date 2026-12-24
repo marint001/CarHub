@@ -440,7 +440,7 @@ def unit_options(request):
     car_model = get_object_or_404(CarModel, pk=request.query_params.get('car_model'))
 
     def simple(qs, label):
-        return [{'id': o.id, 'label': label(o)} for o in qs.filter(car_model=car_model)]
+        return [{'id': o.id, 'label': label(o), 'price': str(o.price)} for o in qs.filter(car_model=car_model)]
 
     feats = CarModelFeature.objects.filter(car_model=car_model).select_related(
         'feature__category').order_by('feature__category__display_order', 'feature__category__name', 'feature__name')
@@ -456,6 +456,10 @@ def unit_options(request):
             'category': f.feature.category.name, 'category_id': f.feature.category.id,
             'configurable': f.feature.category.is_configurable,
         } for f in feats],
+        # what a new car gets automatically: standard (free) equipment + the only free choice of a group
+        'default_feature_ids': [f.id for f in list(standard_features(car_model)) + list(only_choice_features(car_model))],
+        'base_price': str(car_model.price),
+        'vip_price': str(car_model.vip_price) if car_model.vip_price is not None else None,
     })
 
 

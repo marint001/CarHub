@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .staff_crud import RESOURCES, make_viewset, crud_index
 from . import reports
 from . import service_views as sv
+from . import purchase_views as pv
 from .staff_views import StaffUsedCarViewSet, StaffOrderViewSet, used_car_options, site_settings, dashboard_stats, StaffUnitViewSet, unit_options, unit_choices, order_item_assign_unit, order_item_suggestions, order_add_payment, payment_delete, purchase_receive, purchase_cancel, order_add_used_car, order_used_car_delete, StaffCommissionViewSet, StaffCustomerViewSet, order_create_walk_in, order_cancel
 from .views import (add_stock_car_to_cart, stock_list, stock_detail, accessory_detail, accessory_list, car_detail, car_list, calculate_configuration, add_to_cart, clear_cart, place_order, remove_cart_item, view_cart, update_cart_quantity,
                     used_car_list, used_car_detail, pay_order_deposit, my_orders, my_order_detail, cancel_my_order,
@@ -36,6 +37,15 @@ urlpatterns = [
     path('staff/orders/<int:pk>/used-cars/', order_add_used_car),
     path('staff/order-used-cars/<int:pk>/', order_used_car_delete),
     path('staff/payments/<int:pk>/', payment_delete),
+    path('staff/purchases/', pv.purchase_list),
+    path('staff/purchases/new/', pv.purchase_create),
+    path('staff/purchases/<int:pk>/', pv.purchase_detail),
+    path('staff/purchases/<int:pk>/payments/', pv.purchase_add_payment),
+    path('staff/supplier-payments/<int:pk>/', pv.supplier_payment_delete),
+    path('staff/purchase-options/', pv.purchase_options),
+    path('staff/suppliers/', pv.supplier_list),
+    path('staff/suppliers/<int:pk>/', pv.supplier_detail),
+    path('staff/suppliers/<int:pk>/pay/', pv.supplier_pay),
     path('staff/purchases/<int:pk>/receive/', purchase_receive),
     path('staff/purchases/<int:pk>/cancel/', purchase_cancel),
     path('staff/dashboard/', dashboard_stats),

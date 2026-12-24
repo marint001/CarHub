@@ -192,7 +192,7 @@ const NotificationsPage = () => {
           </div>
           <div className="stat-item">
             <span className="stat-label">Unread</span>
-            <span className="stat-value" style={{ color: '#FFD700' }}>{unreadCount}</span>
+            <span className="stat-value" style={{ color: 'var(--accent-text)' }}>{unreadCount}</span>
           </div>
           <div className="stat-item">
             <span className="stat-label">Read</span>

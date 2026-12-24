@@ -1,18 +1,18 @@
 .report-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-.report-tabs .btn.active { background: #FFD700; color: #0a0a0a; border-color: #FFD700; }
-.report-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #888; }
+.report-tabs .btn.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.report-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-3); }
 .report-filters input, .report-filters select {
-  background: #222; color: #fff; border: 1px solid #3a3a3a; border-radius: 8px; padding: 8px 10px;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px;
 }
-.report-section-title { margin: 24px 0 10px; font-size: 16px; color: #fff; }
-.report-note { font-size: 12px; color: #888; margin: 6px 0 0; }
-.report-breakdown td { background: #151515; font-size: 13px; color: #b0b0b0; }
+.report-section-title { margin: 24px 0 10px; font-size: 16px; color: var(--text); }
+.report-note { font-size: 12px; color: var(--text-3); margin: 6px 0 0; }
+.report-breakdown td { background: var(--surface); font-size: 13px; color: var(--text-2); }
 .report-breakdown table { width: auto; }
 .report-breakdown table td { padding: 2px 16px 2px 0; border: none; background: transparent; }
 .report-row-clickable { cursor: pointer; }
 .text-profit { color: #4CAF50; }
 .text-loss { color: #EF5350; }
-.text-muted { color: #888; }
+.text-muted { color: var(--text-3); }
 .print-only { display: none; }
 
 /* PDF = the browser's "Save as PDF" in the print dialog: only the report itself, black on white */

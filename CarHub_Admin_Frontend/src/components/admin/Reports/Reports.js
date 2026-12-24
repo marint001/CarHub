@@ -212,6 +212,8 @@ const MoneyReport = ({ data }) => {
         <Card label="Still to collect" value={fmt(s.to_collect)} note="Open orders, balance due today" />
         <Card label="Refunds owed" value={fmt(s.refunds_owed)} note="Cancelled orders, not yet given back" />
         <Card label="Deposits kept" value={fmt(s.deposits_kept)} note={`Awaiting deposits ${fmt(s.awaiting_deposits)}`} />
+        <Card label="Paid to suppliers" value={fmt(s.paid_to_suppliers)} note={`Net after suppliers ${fmt(s.net_after_suppliers)}`} />
+        <Card label="Owed to suppliers" value={fmt(s.owed_to_suppliers)} note="Purchases not fully paid, today" />
       </div>
 
       <h3 className="report-section-title">Payments in this period</h3>
@@ -219,6 +221,22 @@ const MoneyReport = ({ data }) => {
         {['deposit', 'stage', 'final', 'refund'].map((k) => (
           <tr key={k}><td>{statusLabel(k)}</td><td>{p[k].count}</td><td>{fmt(p[k].cash)}</td>
             <td>{fmt(p[k].qr_code)}</td><td>{fmt(p[k].card)}</td><td>{fmt(p[k].total)}</td></tr>
+        ))}
+      </Table>
+
+      <h3 className="report-section-title">Paid to suppliers in this period</h3>
+      <Table head={['Payments', 'Cash', 'Bank transfer', 'Card', 'Refunds from suppliers', 'Total out']}>
+        <tr><td>{data.supplier_payments.count}</td><td>{fmt(data.supplier_payments.cash)}</td>
+          <td>{fmt(data.supplier_payments.bank_transfer)}</td><td>{fmt(data.supplier_payments.card)}</td>
+          <td>{fmt(data.supplier_payments.refunds)}</td><td>{fmt(s.paid_to_suppliers)}</td></tr>
+      </Table>
+
+      <h3 className="report-section-title">Owed to suppliers</h3>
+      <p className="report-note">Purchases (bought on credit or part paid) with money still to pay. Not limited by the dates.</p>
+      <Table head={['Purchase', 'Supplier', 'Status', 'Date', 'Total', 'Paid', 'Still owed']}>
+        {data.owed_to_suppliers.map((r) => (
+          <tr key={r.purchase_id}><td><Link to={`/admin/purchases/${r.purchase_id}`}>#{r.purchase_id}</Link></td><td>{r.supplier}</td>
+            <td>{statusLabel(r.status)}</td><td>{day(r.created_at)}</td><td>{fmt(r.total)}</td><td>{fmt(r.paid)}</td><td>{fmt(r.balance_due)}</td></tr>
         ))}
       </Table>
 

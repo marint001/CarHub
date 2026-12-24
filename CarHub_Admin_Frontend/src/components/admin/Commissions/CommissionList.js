@@ -66,7 +66,7 @@ const CommissionList = () => {
             <option value="">All</option>
           </select>
         </div>
-        <div style={{ alignSelf: 'center', color: '#b0b0b0' }}>Total shown: <strong>{money(total)}</strong></div>
+        <div style={{ alignSelf: 'center', color: 'var(--text-2)' }}>Total shown: <strong>{money(total)}</strong></div>
       </div>
 
       {loading ? <LoadingSpinner /> : (

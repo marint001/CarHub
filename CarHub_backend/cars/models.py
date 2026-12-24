@@ -7,6 +7,7 @@ from django.db.models.signals import post_delete
 from django.conf import settings
 import secrets
 from decimal import Decimal
+from datetime import date
 
 # Create your models here.
 class FuelType(models.TextChoices):
@@ -747,6 +748,41 @@ class Purchase(models.Model):
     def total_cost(self):
         return sum((item.line_total for item in self.items.all()), 0)
 
+    # ---- money paid to the supplier (SupplierPayment rows) ----
+    @property
+    def amount_paid(self):
+        """Paid to the supplier minus what the supplier gave back."""
+        total = Decimal('0')
+        for p in self.supplier_payments.all():
+            total += -p.amount if p.kind == SupplierPayment.Kind.REFUND else p.amount
+        return total
+
+    @property
+    def balance_due(self):
+        """Still owed to the supplier. A cancelled purchase owes nothing."""
+        if self.status == self.Status.CANCELLED:
+            return Decimal('0')
+        return max(Decimal(self.total_cost) - self.amount_paid, Decimal('0'))
+
+    @property
+    def refund_due(self):
+        """What the supplier should give back: everything paid on a cancelled purchase, or any overpayment."""
+        if self.status == self.Status.CANCELLED:
+            return max(self.amount_paid, Decimal('0'))
+        return max(self.amount_paid - Decimal(self.total_cost), Decimal('0'))
+
+    @property
+    def payment_status(self):
+        """unpaid / partly_paid / paid, or refund_due (supplier owes money back) / none (cancelled, nothing paid)."""
+        if self.refund_due > 0:
+            return 'refund_due'
+        if self.status == self.Status.CANCELLED:
+            return 'none'
+        paid = self.amount_paid
+        if paid <= 0:
+            return 'unpaid'
+        return 'paid' if self.balance_due <= 0 else 'partly_paid'
+
     def __str__(self):
         return f"Purchase #{self.id} - {self.supplier}"
 
@@ -767,6 +803,9 @@ class PurchaseItem(models.Model):
     used_car = models.ForeignKey(UsedCar, on_delete=models.PROTECT, related_name='purchase_items', null=True, blank=True)
     accessory = models.ForeignKey(Accessory, on_delete=models.PROTECT, related_name='purchase_items', null=True, blank=True)
     description = models.CharField(max_length=200, blank=True, help_text='For anything that is not a car model or accessory (parts, tools...)')
+    # features of the new car being bought (copied onto each new CarUnit when received); empty = the
+    # car model's standard + only-choice features, as before
+    features = models.ManyToManyField(CarModelFeature, blank=True, related_name='purchase_items')
     quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     unit_cost = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
 
@@ -793,6 +832,36 @@ class PurchaseItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} x {self.car_model or self.used_car or self.accessory or self.description}"
+
+
+class SupplierPayment(models.Model):
+    """Money the shop pays a supplier for a purchase (cash now, or later when bought on credit).
+    A refund = money the supplier gives back (e.g. the purchase was cancelled after paying)."""
+
+    class Kind(models.TextChoices):
+        PAYMENT = 'payment', 'Payment'
+        REFUND = 'refund', 'Refund from supplier'
+
+    class Method(models.TextChoices):
+        CASH = 'cash', 'Cash'
+        BANK_TRANSFER = 'bank_transfer', 'Bank transfer'
+        CARD = 'card', 'Card'
+
+    purchase = models.ForeignKey(Purchase, on_delete=models.PROTECT, related_name='supplier_payments')
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.PAYMENT)
+    method = models.CharField(max_length=20, choices=Method.choices, default=Method.CASH)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    paid_on = models.DateField(default=date.today)
+    note = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['paid_on', 'id']
+
+    def __str__(self):
+        return f"{self.get_kind_display()} {self.amount} for purchase #{self.purchase_id}"
 
 
 def take_accessory_stock(accessory_id, quantity):

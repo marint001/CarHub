@@ -34,7 +34,7 @@ const SearchPick = ({ placeholder, search, render, onPick }) => {
       <input type="text" placeholder={placeholder} value={q} onChange={(e) => setQ(e.target.value)} />
       <div style={{ maxHeight: 180, overflowY: 'auto', marginTop: 6 }}>
         {rows.map((r) => (
-          <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '4px 0', borderBottom: '1px solid #2a2a2a' }}>
+          <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '4px 0', borderBottom: '1px solid var(--line)' }}>
             <span>{render(r)}</span>
             <button type="button" className="btn btn-secondary" onClick={() => onPick(r)}><FaPlus /> Choose</button>
           </div>

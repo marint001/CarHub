@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { FaArrowLeft, FaSave } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
@@ -82,6 +82,14 @@ const UnitForm = () => {
           </div>
         </div>
       </div>
+
+      {!isEditing && (
+        <p className="page-help">
+          Bought cars from a supplier? Use <Link to="/admin/purchases/new">Buying stock → New purchase</Link> instead: it adds the
+          cars to stock with their options, features and VINs, and records the cost and what you owe. Use this form only for a
+          single car you need to add by hand (for example a factory order typed in for a customer).
+        </p>
+      )}
 
       <form onSubmit={submit} className="form-container">
         <div className="form-section">

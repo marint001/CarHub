@@ -37,10 +37,13 @@ const UnitList = () => {
     <div className="animate-fade-in">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Car Units</h1>
-          <p className="page-subtitle">Each physical new car, in stock or on order</p>
+          <h1 className="page-title">Cars in stock</h1>
+          <p className="page-subtitle">Each physical new car, in stock or on order. New stock comes in through a purchase.</p>
         </div>
-        <Link to="/admin/units/new" className="btn btn-primary"><FaPlus /> Add unit</Link>
+        <div className="header-actions wizard-next-links">
+          <Link to="/admin/units/new" className="btn btn-secondary" title="Only for a single car, e.g. a factory order typed in for a customer">Add by hand</Link>
+          <Link to="/admin/purchases/new" className="btn btn-primary"><FaPlus /> New purchase</Link>
+        </div>
       </div>
 
       <div className="filter-bar">

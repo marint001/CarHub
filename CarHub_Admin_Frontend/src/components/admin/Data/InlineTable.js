@@ -1,20 +1,27 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
 import { FaPlus, FaSave, FaTrash } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { getMeta, listRows, getOptions, saveRow, deleteRow } from '../services/crud';
+import { FkSelect } from './FormFields';
 
 // Editable table of child rows that belong to one parent record.
 // e.g. the engines of one car model: slug="model-engines", parentField="car_model", parentId=3
-const InlineTable = ({ title, slug, parentField, parentId, single = false }) => {
+// The parent page can call ref.current.saveAll() (returns true when every row is saved).
+const InlineTable = forwardRef(({ title, slug, parentField, parentId, single = false, hint, addLabel, onChange }, ref) => {
   const [meta, setMeta] = useState(null);
   const [options, setOptions] = useState({});
   const [rows, setRows] = useState([]); // {key, id|null, values, dirty, error, existing}
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
 
   const toValues = (row, fields) => {
     const v = {};
     fields.forEach((f) => {
       if (f.type === 'image') return;
-      v[f.name] = row ? (row[f.name] ?? (f.type === 'boolean' ? false : '')) : (f.type === 'boolean' ? false : '');
+      if (row) v[f.name] = row[f.name] ?? (f.type === 'boolean' ? false : '');
+      else if (f.type === 'boolean') v[f.name] = false;
+      else if (f.name === 'price') v[f.name] = '0'; // 0 = included in the car's base price
+      else v[f.name] = '';
     });
     v[parentField] = parentId;
     return v;
@@ -37,8 +44,47 @@ const InlineTable = ({ title, slug, parentField, parentId, single = false }) => 
 
   useEffect(() => { load(); }, [load]);
 
-  if (!meta) return null;
+  const savedCount = rows.filter((r) => r.id).length;
+  useEffect(() => { if (onChange) onChange(savedCount); }, [savedCount]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = async (row, quiet = false) => {
+    try {
+      const saved = await saveRow(slug, row.id, row.values, meta.fields);
+      setRows((rs) => rs.map((r) => (r.key === row.key
+        ? { key: `r${saved.id}`, id: saved.id, values: toValues(saved, meta.fields), existing: saved, dirty: false, error: null }
+        : r)));
+      if (!quiet) toast.success('Saved');
+      return true;
+    } catch (err) {
+      const d = err.response?.data;
+      const label = (k) => meta.fields.find((f) => f.name === k)?.label || k;
+      const msg = d && typeof d === 'object'
+        ? Object.entries(d).map(([k, v]) => `${k === 'non_field_errors' ? '' : label(k) + ': '}${[].concat(v).join(' ')}`).join(' | ')
+        : 'Save failed';
+      setRows((rs) => rs.map((r) => (r.key === row.key ? { ...r, error: msg } : r)));
+      return false;
+    }
+  };
+
+  const saveAll = async () => {
+    const dirty = rowsRef.current.filter((r) => r.dirty);
+    let ok = true;
+    for (const r of dirty) {
+      // eslint-disable-next-line no-await-in-loop
+      if (!(await save(r, true))) ok = false;
+    }
+    if (dirty.length && ok) toast.success(`${title}: saved`);
+    return ok;
+  };
+
+  useImperativeHandle(ref, () => ({
+    saveAll,
+    dirtyCount: () => rowsRef.current.filter((r) => r.dirty).length,
+  }));
+
+  if (!meta) return <div className="form-section inline-block"><h3 className="form-section-title">{title}</h3><p style={{ opacity: 0.6 }}>Loading...</p></div>;
   const fields = meta.fields.filter((f) => !f.read_only && f.name !== parentField);
+  const dirtyCount = rows.filter((r) => r.dirty).length;
 
   const update = (key, name, value) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, values: { ...r.values, [name]: value }, dirty: true, error: null } : r)));
@@ -46,25 +92,9 @@ const InlineTable = ({ title, slug, parentField, parentId, single = false }) => 
   const addRow = () =>
     setRows((rs) => [...rs, { key: `n${Date.now()}`, id: null, values: toValues(null, meta.fields), existing: {}, dirty: true, error: null }]);
 
-  const save = async (row) => {
-    try {
-      const saved = await saveRow(slug, row.id, row.values, meta.fields);
-      setRows((rs) => rs.map((r) => (r.key === row.key
-        ? { key: `r${saved.id}`, id: saved.id, values: toValues(saved, meta.fields), existing: saved, dirty: false, error: null }
-        : r)));
-      toast.success('Saved');
-    } catch (err) {
-      const d = err.response?.data;
-      const msg = d && typeof d === 'object'
-        ? Object.entries(d).map(([k, v]) => `${k === 'non_field_errors' ? '' : k + ': '}${[].concat(v).join(' ')}`).join(' | ')
-        : 'Save failed';
-      setRows((rs) => rs.map((r) => (r.key === row.key ? { ...r, error: msg } : r)));
-    }
-  };
-
   const remove = async (row) => {
     if (row.id) {
-      if (!window.confirm('Delete this row?')) return;
+      if (!window.confirm('Remove this row?')) return;
       try { await deleteRow(slug, row.id); } catch (err) {
         toast.error(err.response?.data?.detail || 'Could not delete');
         return;
@@ -75,7 +105,7 @@ const InlineTable = ({ title, slug, parentField, parentId, single = false }) => 
 
   const cell = (row, f) => {
     const v = row.values[f.name] ?? '';
-    const cls = row.error && row.error.includes(f.name) ? 'error' : '';
+    const cls = row.error && row.error.includes(f.label) ? 'error' : '';
     if (f.type === 'boolean') return <input type="checkbox" checked={!!row.values[f.name]} onChange={(e) => update(row.key, f.name, e.target.checked)} />;
     if (f.type === 'select') return (
       <select value={v} className={cls} onChange={(e) => update(row.key, f.name, e.target.value)}>
@@ -84,10 +114,12 @@ const InlineTable = ({ title, slug, parentField, parentId, single = false }) => 
       </select>
     );
     if (f.type === 'fk') return (
-      <select value={v} className={cls} onChange={(e) => update(row.key, f.name, e.target.value)}>
-        <option value="">{f.required ? 'Select...' : '---'}</option>
-        {(options[f.target] || []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
+      <FkSelect
+        target={f.target} value={v} required={f.required} className={cls}
+        options={options[f.target] || []}
+        setOptions={(list) => setOptions((o) => ({ ...o, [f.target]: list }))}
+        onChange={(val) => update(row.key, f.name, val)}
+      />
     );
     if (f.type === 'image') return (
       <div>
@@ -102,24 +134,33 @@ const InlineTable = ({ title, slug, parentField, parentId, single = false }) => 
 
   return (
     <div className="form-section inline-block">
-      <h3 className="form-section-title">{title}</h3>
+      <div className="inline-head">
+        <h3 className="form-section-title">{title} <span className="inline-count">{savedCount}</span></h3>
+        {dirtyCount > 0 && (
+          <div className="inline-unsaved">
+            {dirtyCount} not saved yet
+            <button type="button" className="btn btn-primary" onClick={saveAll}><FaSave /> Save all</button>
+          </div>
+        )}
+      </div>
+      {hint && <p className="page-help">{hint}</p>}
       <table className="inline-table">
         <thead>
           <tr>
-            {fields.map((f) => <th key={f.name}>{f.label}</th>)}
+            {fields.map((f) => <th key={f.name}>{f.label}{f.name === 'price' && ' (extra $)'}</th>)}
             <th></th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <React.Fragment key={row.key}>
-              <tr>
+              <tr className={row.dirty ? 'row-dirty' : ''}>
                 {fields.map((f) => <td key={f.name}>{cell(row, f)}</td>)}
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {row.dirty && (
-                    <button type="button" className="btn btn-primary" onClick={() => save(row)} title="Save row"><FaSave /></button>
+                    <button type="button" className="btn btn-primary" onClick={() => save(row)} title="Save this row"><FaSave /></button>
                   )}{' '}
-                  <button type="button" className="action-btn delete" onClick={() => remove(row)} title="Delete row"><FaTrash /></button>
+                  <button type="button" className="action-btn delete" onClick={() => remove(row)} title="Remove this row"><FaTrash /></button>
                 </td>
               </tr>
               {row.error && <tr><td colSpan={fields.length + 1} className="row-error">{row.error}</td></tr>}
@@ -132,11 +173,11 @@ const InlineTable = ({ title, slug, parentField, parentId, single = false }) => 
       </table>
       {!(single && rows.length >= 1) && (
         <button type="button" className="btn btn-secondary" style={{ marginTop: 10 }} onClick={addRow}>
-          <FaPlus /> Add {title.toLowerCase()}
+          <FaPlus /> {addLabel || `Add ${title.toLowerCase()}`}
         </button>
       )}
     </div>
   );
-};
+});
 
 export default InlineTable;

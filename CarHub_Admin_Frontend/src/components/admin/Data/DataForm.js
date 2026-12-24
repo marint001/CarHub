@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams, Navigate } from 'react-router-dom';
 import { FaArrowLeft, FaSave } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
 import { getMeta, getRow, getOptions, saveRow } from '../services/crud';
 import api from '../services/api';
 import InlineTable from './InlineTable';
+import { FieldInput } from './FormFields';
+import { PAGE_HELP } from './labels';
 
 // Child tables shown under a parent's edit form (like Django admin inlines).
 export const INLINES = {
@@ -24,13 +26,19 @@ export const INLINES = {
     { slug: 'accessory-images', parentField: 'accessory', title: 'Images' },
     { slug: 'accessory-compatibility', parentField: 'accessory', title: 'Compatible cars' },
   ],
-  'feature-categories': [{ slug: 'features', parentField: 'category', title: 'Features' }],
-  'brands': [{ slug: 'cars', parentField: 'brand', title: 'Cars' }],
+  'feature-categories': [{ slug: 'features', parentField: 'category', title: 'Features in this group' }],
+  'brands': [{ slug: 'cars', parentField: 'brand', title: 'Car names' }],
   'purchases': [{ slug: 'purchase-items', parentField: 'purchase', title: 'Items bought (new car model with its options, used car, or accessory)' }],
 };
 
+// New car models have their own step-by-step page.
 const DataForm = () => {
   const { slug, id } = useParams();
+  if (slug === 'car-models') return <Navigate to={`/admin/new-cars/${id || 'new'}`} replace />;
+  return <GenericDataForm key={`${slug}-${id || 'new'}`} slug={slug} id={id} />;
+};
+
+const GenericDataForm = ({ slug, id }) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const isEditing = !!id;
@@ -116,45 +124,13 @@ const DataForm = () => {
   const readOnly = meta.fields.filter((f) => f.read_only && existing[f.name] !== undefined && isEditing);
   const nonField = errors.non_field_errors || errors.detail;
 
-  const input = (f) => {
-    const v = values[f.name] ?? '';
-    const cls = errors[f.name] ? 'error' : '';
-    switch (f.type) {
-      case 'boolean':
-        return <label><input type="checkbox" checked={!!values[f.name]} onChange={(e) => set(f.name, e.target.checked)} /> Yes</label>;
-      case 'select':
-        return (
-          <select value={v} onChange={(e) => set(f.name, e.target.value)} className={cls}>
-            {!f.required && <option value="">---</option>}
-            {f.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
-        );
-      case 'fk':
-        return (
-          <select value={v} onChange={(e) => set(f.name, e.target.value)} className={cls}>
-            <option value="">{f.required ? 'Select...' : '---'}</option>
-            {(options[f.target] || []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
-        );
-      case 'date':
-        return <input type="date" value={v} onChange={(e) => set(f.name, e.target.value)} className={cls} />;
-      case 'textarea':
-        return <textarea rows="4" value={v} onChange={(e) => set(f.name, e.target.value)} className={cls} />;
-      case 'integer':
-        return <input type="number" step="1" value={v} onChange={(e) => set(f.name, e.target.value)} className={cls} />;
-      case 'decimal':
-        return <input type="number" step="0.01" value={v} onChange={(e) => set(f.name, e.target.value)} className={cls} />;
-      case 'image':
-        return (
-          <div>
-            {existing[f.name] && <img src={existing[f.name]} alt="" style={{ height: 60, display: 'block', marginBottom: 8 }} />}
-            <input type="file" accept="image/*" onChange={(e) => set(f.name, e.target.files[0] || '')} />
-          </div>
-        );
-      default:
-        return <input type="text" value={v} maxLength={f.max_length || undefined} onChange={(e) => set(f.name, e.target.value)} className={cls} />;
-    }
-  };
+  const input = (f) => (
+    <FieldInput
+      f={f} value={values[f.name]} error={errors[f.name]} existing={existing} options={options}
+      setOptions={(t, list) => setOptions((o) => ({ ...o, [t]: list }))}
+      onChange={(v) => set(f.name, v)}
+    />
+  );
 
   return (
     <div className="form-page animate-fade-in">
@@ -167,6 +143,7 @@ const DataForm = () => {
           </div>
         </div>
       </div>
+      {PAGE_HELP[slug] && <p className="page-help">{PAGE_HELP[slug]}</p>}
 
       <form onSubmit={submit} className="form-container">
         <div className="form-section">
