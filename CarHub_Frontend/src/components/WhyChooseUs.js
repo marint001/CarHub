@@ -16,7 +16,7 @@ const WhyChooseUs = () => {
     {
       icon: "🔧",
       title: "Free Service Package",
-      description: "3 years complimentary maintenance"
+      description: "2 years complimentary maintenance"
     },
     {
       icon: "📞",

@@ -84,7 +84,7 @@ const UsedCars = ({ cars }) => {
         <div className="stat-card"><div className="stat-icon">🚗</div><div className="stat-info"><div className="stat-number">{usedStats.total}</div><div className="stat-label">Used Vehicles</div></div></div>
         <div className="stat-card"><div className="stat-icon">🏭</div><div className="stat-info"><div className="stat-number">{usedStats.brands}</div><div className="stat-label">Brands</div></div></div>
         <div className="stat-card"><div className="stat-icon">✅</div><div className="stat-info"><div className="stat-number">Certified</div><div className="stat-label">Pre-owned</div></div></div>
-        <div className="stat-card"><div className="stat-icon">🛡️</div><div className="stat-info"><div className="stat-number">2 Year</div><div className="stat-label">Warranty</div></div></div>
+        <div className="stat-card"><div className="stat-icon">🔧</div><div className="stat-info"><div className="stat-number">2 Year</div><div className="stat-label">Free Services</div></div></div>
       </div>
 
       {/* Layout with Sidebar */}
