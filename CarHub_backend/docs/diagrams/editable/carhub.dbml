@@ -1,0 +1,849 @@
+// CarHub database, generated from the Django models. Paste into https://dbdiagram.io to view and edit.
+Project CarHub {
+  database_type: 'MySQL'
+}
+
+Table auth_group [headercolor: #2F5D8C] {
+  id int [pk, increment]
+  name varchar(150) [unique, not null]
+}
+
+Table auth_user_groups [headercolor: #2F5D8C] {
+  id int [pk, increment]
+  user_id int [not null]
+  group_id int [not null]
+
+  indexes {
+    (user_id, group_id) [unique]
+  }
+}
+
+Table auth_user [headercolor: #2F5D8C] {
+  id int [pk, increment]
+  password varchar(128) [not null]
+  last_login datetime [null]
+  is_superuser bool [not null]
+  username varchar(150) [unique, not null]
+  first_name varchar(150) [not null]
+  last_name varchar(150) [not null]
+  email varchar(254) [not null]
+  is_staff bool [not null]
+  is_active bool [not null]
+  date_joined datetime [not null]
+}
+
+Table accounts_customerprofile [headercolor: #2F5D8C] {
+  id bigint [pk, increment]
+  user_id int [unique, not null]
+  phone varchar(20) [not null]
+  address longtext [not null]
+  gender varchar(20) [not null]
+  id_card varchar(50) [not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_brand [headercolor: #A87412] {
+  id bigint [pk, increment]
+  name varchar(255) [unique, not null]
+}
+
+Table cars_car [headercolor: #A87412] {
+  id bigint [pk, increment]
+  brand_id bigint [not null]
+  name varchar(255) [not null]
+}
+
+Table cars_carmodel [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_id bigint [not null]
+  year int [not null]
+  code varchar(20) [unique, null]
+  price decimal(10,2) [not null]
+  vip_price decimal(10,2) [null]
+  cost decimal(10,2) [null]
+  drive varchar(50) [not null]
+  fuel_tank int [null]
+  seating_capacity int [null]
+  description longtext [not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_engine [headercolor: #A87412] {
+  id bigint [pk, increment]
+  fuel_type varchar(20) [not null]
+  engine_type varchar(255) [not null]
+  horsepower int [not null]
+}
+
+Table cars_carmodelengine [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [not null]
+  engine_id bigint [not null]
+  price decimal(10,2) [not null]
+}
+
+Table cars_featurecategory [headercolor: #A87412] {
+  id bigint [pk, increment]
+  name varchar(100) [unique, not null]
+  display_order "int unsigned" [not null]
+  is_configurable bool [not null]
+}
+
+Table cars_feature [headercolor: #A87412] {
+  id bigint [pk, increment]
+  category_id bigint [not null]
+  name varchar(255) [not null]
+}
+
+Table cars_carmodelfeature [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [not null]
+  feature_id bigint [not null]
+  price decimal(10,2) [not null]
+
+  indexes {
+    (car_model_id, feature_id) [unique]
+  }
+}
+
+Table cars_wheeldesign [headercolor: #A87412] {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+}
+
+Table cars_wheelsize [headercolor: #A87412] {
+  id bigint [pk, increment]
+  size_inch "int unsigned" [unique, not null]
+}
+
+Table cars_tyre [headercolor: #A87412] {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+}
+
+Table cars_tyresize [headercolor: #A87412] {
+  id bigint [pk, increment]
+  size varchar(50) [not null]
+}
+
+Table cars_color [headercolor: #A87412] {
+  id bigint [pk, increment]
+  name varchar(100) [not null]
+  hex_code varchar(7) [not null]
+}
+
+Table cars_wheelpackage [headercolor: #A87412] {
+  id bigint [pk, increment]
+  wheel_design_id bigint [not null]
+  wheel_size_id bigint [not null]
+  tyre_id bigint [not null]
+  tyre_size_id bigint [not null]
+  color_id bigint [not null]
+}
+
+Table cars_carmodelwheelpackage [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [not null]
+  package_id bigint [not null]
+  price decimal(10,2) [not null]
+
+  indexes {
+    (car_model_id, package_id) [unique]
+  }
+}
+
+Table cars_transmission [headercolor: #A87412] {
+  id bigint [pk, increment]
+  name varchar(100) [not null]
+}
+
+Table cars_carmodeltransmission [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [not null]
+  transmission_id bigint [not null]
+  price decimal(10,2) [not null]
+}
+
+Table cars_brake [headercolor: #A87412] {
+  id bigint [pk, increment]
+  name varchar(100) [not null]
+}
+
+Table cars_carmodelbrake [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [not null]
+  brake_id bigint [not null]
+  price decimal(10,2) [not null]
+}
+
+Table cars_exhaust [headercolor: #A87412] {
+  id bigint [pk, increment]
+  name varchar(100) [not null]
+}
+
+Table cars_carmodelexhaust [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [not null]
+  exhaust_id bigint [not null]
+  price decimal(10,2) [not null]
+}
+
+Table cars_carmodelcolor [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [not null]
+  color_id bigint [not null]
+  price decimal(10,2) [not null]
+
+  indexes {
+    (car_model_id, color_id) [unique]
+  }
+}
+
+Table cars_usedcar [headercolor: #3F7A45] {
+  id bigint [pk, increment]
+  code varchar(20) [unique, null]
+  car_id bigint [not null]
+  year "int unsigned" [not null]
+  mileage "int unsigned" [not null]
+  condition varchar(20) [not null]
+  status varchar(20) [not null]
+  cost decimal(10,2) [not null]
+  price decimal(10,2) [not null]
+  vip_price decimal(10,2) [null]
+  vin varchar(17) [unique, not null]
+  transmission_id bigint [not null]
+  fuel_type varchar(20) [not null]
+  exterior_color_id bigint [not null]
+  description longtext [not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_usedcarimage [headercolor: #3F7A45] {
+  id bigint [pk, increment]
+  used_car_id bigint [not null]
+  image varchar(100) [not null]
+  is_primary bool [not null]
+  order "int unsigned" [not null]
+}
+
+Table cars_carmodelspecification [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [unique, not null]
+  interior_length decimal(6,2) [not null]
+  interior_width decimal(6,2) [not null]
+  interior_height decimal(6,2) [not null]
+  exterior_length decimal(6,2) [not null]
+  exterior_width decimal(6,2) [not null]
+  exterior_height decimal(6,2) [not null]
+}
+
+Table cars_cart [headercolor: #2F5D8C] {
+  id bigint [pk, increment]
+  customer_id bigint [unique, not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_cartitem [headercolor: #2F5D8C] {
+  id bigint [pk, increment]
+  cart_id bigint [not null]
+  car_model_id bigint [not null]
+  quantity "int unsigned" [not null]
+  base_price decimal(12,2) [not null]
+  unit_price decimal(12,2) [not null]
+  from_stock bool [not null]
+  created_at datetime [not null]
+}
+
+Table cars_cartitemconfiguration [headercolor: #2F5D8C] {
+  id bigint [pk, increment]
+  cart_item_id bigint [unique, not null]
+  engine_id bigint [null]
+  transmission_id bigint [null]
+  brake_id bigint [null]
+  exhaust_id bigint [null]
+  color_id bigint [null]
+  wheel_package_id bigint [null]
+}
+
+Table cars_cartitemfeature [headercolor: #2F5D8C] {
+  id bigint [pk, increment]
+  configuration_id bigint [not null]
+  feature_id bigint [null]
+}
+
+Table cars_carmodelimage [headercolor: #A87412] {
+  id bigint [pk, increment]
+  car_model_id bigint [not null]
+  image varchar(100) [not null]
+  is_primary bool [not null]
+  order "int unsigned" [not null]
+}
+
+Table cars_accessory [headercolor: #3F7A45] {
+  id bigint [pk, increment]
+  code varchar(20) [unique, null]
+  name varchar(255) [not null]
+  description longtext [not null]
+  price decimal(10,2) [not null]
+  vip_price decimal(10,2) [null]
+  requires_installation bool [not null]
+  installation_fee decimal(10,2) [null]
+  warranty_months "int unsigned" [null]
+  stock_quantity "int unsigned" [not null]
+  brand_id bigint [null]
+  cost decimal(10,2) [null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_accessoryimage [headercolor: #3F7A45] {
+  id bigint [pk, increment]
+  accessory_id bigint [not null]
+  image varchar(100) [not null]
+  is_primary bool [not null]
+  order "int unsigned" [not null]
+}
+
+Table cars_accessorycompatibility [headercolor: #3F7A45] {
+  id bigint [pk, increment]
+  accessory_id bigint [not null]
+  car_id bigint [not null]
+  year "int unsigned" [not null]
+
+  indexes {
+    (accessory_id, car_id, year) [unique]
+  }
+}
+
+Table cars_sitesettings [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  deposit_percent decimal(5,2) [not null]
+  referral_discount_percent decimal(5,2) [not null]
+  own_code_discount_percent decimal(5,2) [not null]
+  referral_commission_percent decimal(5,2) [not null]
+  warranty_years "int unsigned" [not null]
+  free_service_years "int unsigned" [not null]
+  free_regular_services "int unsigned" [not null]
+  free_big_services "int unsigned" [not null]
+  service_interval_months "int unsigned" [not null]
+  service_interval_km "int unsigned" [not null]
+}
+
+Table cars_carunit_features [headercolor: #3F7A45] {
+  id bigint [pk, increment]
+  carunit_id bigint [not null]
+  carmodelfeature_id bigint [not null]
+
+  indexes {
+    (carunit_id, carmodelfeature_id) [unique]
+  }
+}
+
+Table cars_carunit [headercolor: #3F7A45] {
+  id bigint [pk, increment]
+  code varchar(20) [unique, null]
+  vin varchar(17) [unique, null]
+  car_model_id bigint [not null]
+  engine_id bigint [null]
+  transmission_id bigint [null]
+  brake_id bigint [null]
+  exhaust_id bigint [null]
+  wheel_package_id bigint [null]
+  color_id bigint [null]
+  source varchar(50) [not null]
+  status varchar(50) [not null]
+  cost decimal(12,2) [null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_order [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  customer_id bigint [not null]
+  status varchar(50) [not null]
+  total_price decimal(12,2) [not null]
+  deposit_percent decimal(5,2) [not null]
+  deposit_amount decimal(12,2) [not null]
+  referral_code varchar(20) [not null]
+  referrer_id int [null]
+  discount_percent decimal(5,2) [not null]
+  discount_amount decimal(12,2) [not null]
+  commission_percent decimal(5,2) [not null]
+  created_by_id int [null]
+  cancel_reason varchar(300) [not null]
+  cancelled_at datetime [null]
+  cancelled_by_id int [null]
+  kept_amount decimal(12,2) [not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_orderitem_features [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  orderitem_id bigint [not null]
+  carmodelfeature_id bigint [not null]
+
+  indexes {
+    (orderitem_id, carmodelfeature_id) [unique]
+  }
+}
+
+Table cars_orderitem [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  order_id bigint [not null]
+  car_model_id bigint [not null]
+  engine_id bigint [null]
+  transmission_id bigint [null]
+  brake_id bigint [null]
+  exhaust_id bigint [null]
+  wheel_package_id bigint [null]
+  color_id bigint [null]
+  unit_id bigint [null]
+  from_stock bool [not null]
+  price decimal(12,2) [not null]
+  base_price decimal(12,2) [null]
+  engine_price decimal(12,2) [null]
+  transmission_price decimal(12,2) [null]
+  brake_price decimal(12,2) [null]
+  exhaust_price decimal(12,2) [null]
+  wheel_package_price decimal(12,2) [null]
+  color_price decimal(12,2) [null]
+  features_price decimal(12,2) [null]
+  list_price decimal(12,2) [null]
+}
+
+Table cars_payment [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  order_id bigint [not null]
+  kind varchar(50) [not null]
+  method varchar(50) [not null]
+  amount decimal(12,2) [not null]
+  created_at datetime [not null]
+}
+
+Table cars_supplier [headercolor: #6A4C9C] {
+  id bigint [pk, increment]
+  name varchar(150) [unique, not null]
+  contact_name varchar(100) [not null]
+  phone varchar(30) [not null]
+  email varchar(254) [not null]
+  address longtext [not null]
+  notes longtext [not null]
+  is_active bool [not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_purchase [headercolor: #6A4C9C] {
+  id bigint [pk, increment]
+  supplier_id bigint [not null]
+  status varchar(20) [not null]
+  expected_date date [null]
+  received_date date [null]
+  note longtext [not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_purchaseitem_features [headercolor: #6A4C9C] {
+  id bigint [pk, increment]
+  purchaseitem_id bigint [not null]
+  carmodelfeature_id bigint [not null]
+
+  indexes {
+    (purchaseitem_id, carmodelfeature_id) [unique]
+  }
+}
+
+Table cars_purchaseitem [headercolor: #6A4C9C] {
+  id bigint [pk, increment]
+  purchase_id bigint [not null]
+  car_model_id bigint [null]
+  engine_id bigint [null]
+  transmission_id bigint [null]
+  brake_id bigint [null]
+  exhaust_id bigint [null]
+  wheel_package_id bigint [null]
+  color_id bigint [null]
+  used_car_id bigint [null]
+  accessory_id bigint [null]
+  description varchar(200) [not null]
+  quantity "int unsigned" [not null]
+  unit_cost decimal(12,2) [not null]
+}
+
+Table cars_supplierpayment [headercolor: #6A4C9C] {
+  id bigint [pk, increment]
+  purchase_id bigint [not null]
+  kind varchar(10) [not null]
+  method varchar(20) [not null]
+  amount decimal(12,2) [not null]
+  paid_on date [not null]
+  note varchar(200) [not null]
+  created_by_id int [null]
+  created_at datetime [not null]
+}
+
+Table cars_cartaccessory [headercolor: #2F5D8C] {
+  id bigint [pk, increment]
+  cart_id bigint [not null]
+  accessory_id bigint [not null]
+  quantity "int unsigned" [not null]
+  created_at datetime [not null]
+
+  indexes {
+    (cart_id, accessory_id) [unique]
+  }
+}
+
+Table cars_orderaccessory [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  order_id bigint [not null]
+  accessory_id bigint [not null]
+  quantity "int unsigned" [not null]
+  unit_price decimal(10,2) [null]
+  stock_taken bool [not null]
+  unit_cost decimal(10,2) [null]
+  list_price decimal(10,2) [null]
+}
+
+Table cars_cartusedcar [headercolor: #2F5D8C] {
+  id bigint [pk, increment]
+  cart_id bigint [not null]
+  used_car_id bigint [not null]
+  created_at datetime [not null]
+
+  indexes {
+    (cart_id, used_car_id) [unique]
+  }
+}
+
+Table cars_orderusedcar [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  order_id bigint [not null]
+  used_car_id bigint [not null]
+  price decimal(12,2) [not null]
+  list_price decimal(12,2) [null]
+  reserved bool [not null]
+}
+
+Table cars_delivery [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  order_id bigint [unique, not null]
+  address longtext [not null]
+  phone varchar(30) [not null]
+  status varchar(20) [not null]
+  fee decimal(10,2) [null]
+  scheduled_date date [null]
+  delivered_at datetime [null]
+  driver_name varchar(100) [not null]
+  note longtext [not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_referralcode [headercolor: #2F5D8C] {
+  id bigint [pk, increment]
+  user_id int [unique, not null]
+  code varchar(20) [unique, not null]
+  created_at datetime [not null]
+}
+
+Table cars_commission [headercolor: #A8432F] {
+  id bigint [pk, increment]
+  order_id bigint [unique, not null]
+  referrer_id int [not null]
+  base_amount decimal(12,2) [not null]
+  percent decimal(5,2) [not null]
+  amount decimal(12,2) [not null]
+  status varchar(10) [not null]
+  paid_at datetime [null]
+  note varchar(200) [not null]
+  created_at datetime [not null]
+}
+
+Table cars_customercar [headercolor: #1F7A78] {
+  id bigint [pk, increment]
+  customer_id bigint [not null]
+  unit_id bigint [unique, null]
+  used_car_id bigint [unique, null]
+  order_id bigint [null]
+  description varchar(200) [not null]
+  plate varchar(20) [not null]
+  vin varchar(17) [not null]
+  sold_at date [null]
+  start_mileage "int unsigned" [not null]
+  current_mileage "int unsigned" [not null]
+  warranty_until date [null]
+  warranty_void bool [not null]
+  warranty_void_reason varchar(200) [not null]
+  free_service_until date [null]
+  free_regular_total "int unsigned" [not null]
+  free_big_total "int unsigned" [not null]
+  next_service_date date [null]
+  next_service_km "int unsigned" [null]
+  created_at datetime [not null]
+}
+
+Table cars_servicetype [headercolor: #1F7A78] {
+  id bigint [pk, increment]
+  name varchar(100) [unique, not null]
+  kind varchar(10) [not null]
+  price decimal(10,2) [not null]
+  description longtext [not null]
+  is_active bool [not null]
+}
+
+Table cars_servicejob [headercolor: #1F7A78] {
+  id bigint [pk, increment]
+  car_id bigint [not null]
+  status varchar(20) [not null]
+  requested_date date [null]
+  scheduled_date date [null]
+  mileage "int unsigned" [null]
+  mechanic_name varchar(100) [not null]
+  customer_note longtext [not null]
+  staff_note longtext [not null]
+  is_warranty bool [not null]
+  created_by_id int [null]
+  done_at datetime [null]
+  collected_at datetime [null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table cars_servicejobline [headercolor: #1F7A78] {
+  id bigint [pk, increment]
+  job_id bigint [not null]
+  kind varchar(10) [not null]
+  service_type_id bigint [null]
+  accessory_id bigint [null]
+  description varchar(200) [not null]
+  quantity "int unsigned" [not null]
+  unit_price decimal(10,2) [not null]
+  free bool [not null]
+  stock_taken bool [not null]
+  unit_cost decimal(10,2) [null]
+  created_at datetime [not null]
+}
+
+Table cars_servicepayment [headercolor: #1F7A78] {
+  id bigint [pk, increment]
+  job_id bigint [not null]
+  kind varchar(10) [not null]
+  method varchar(50) [not null]
+  amount decimal(12,2) [not null]
+  created_at datetime [not null]
+}
+
+Table cars_warrantyclaim [headercolor: #1F7A78] {
+  id bigint [pk, increment]
+  car_id bigint [not null]
+  problem longtext [not null]
+  status varchar(10) [not null]
+  decision_note varchar(200) [not null]
+  covered_by varchar(10) [not null]
+  supplier_id bigint [null]
+  job_id bigint [unique, null]
+  created_by_id int [null]
+  decided_at datetime [null]
+  created_at datetime [not null]
+}
+
+Ref: auth_user_groups.user_id > auth_user.id
+Ref: auth_user_groups.group_id > auth_group.id
+Ref: accounts_customerprofile.user_id - auth_user.id
+Ref: cars_car.brand_id > cars_brand.id
+Ref: cars_carmodel.car_id > cars_car.id
+Ref: cars_carmodelengine.car_model_id > cars_carmodel.id
+Ref: cars_carmodelengine.engine_id > cars_engine.id
+Ref: cars_feature.category_id > cars_featurecategory.id
+Ref: cars_carmodelfeature.car_model_id > cars_carmodel.id
+Ref: cars_carmodelfeature.feature_id > cars_feature.id
+Ref: cars_wheelpackage.wheel_design_id > cars_wheeldesign.id
+Ref: cars_wheelpackage.wheel_size_id > cars_wheelsize.id
+Ref: cars_wheelpackage.tyre_id > cars_tyre.id
+Ref: cars_wheelpackage.tyre_size_id > cars_tyresize.id
+Ref: cars_wheelpackage.color_id > cars_color.id
+Ref: cars_carmodelwheelpackage.car_model_id > cars_carmodel.id
+Ref: cars_carmodelwheelpackage.package_id > cars_wheelpackage.id
+Ref: cars_carmodeltransmission.car_model_id > cars_carmodel.id
+Ref: cars_carmodeltransmission.transmission_id > cars_transmission.id
+Ref: cars_carmodelbrake.car_model_id > cars_carmodel.id
+Ref: cars_carmodelbrake.brake_id > cars_brake.id
+Ref: cars_carmodelexhaust.car_model_id > cars_carmodel.id
+Ref: cars_carmodelexhaust.exhaust_id > cars_exhaust.id
+Ref: cars_carmodelcolor.car_model_id > cars_carmodel.id
+Ref: cars_carmodelcolor.color_id > cars_color.id
+Ref: cars_usedcar.car_id > cars_car.id
+Ref: cars_usedcar.transmission_id > cars_transmission.id
+Ref: cars_usedcar.exterior_color_id > cars_color.id
+Ref: cars_usedcarimage.used_car_id > cars_usedcar.id
+Ref: cars_carmodelspecification.car_model_id - cars_carmodel.id
+Ref: cars_cart.customer_id - accounts_customerprofile.id
+Ref: cars_cartitem.cart_id > cars_cart.id
+Ref: cars_cartitem.car_model_id > cars_carmodel.id
+Ref: cars_cartitemconfiguration.cart_item_id - cars_cartitem.id
+Ref: cars_cartitemconfiguration.engine_id > cars_carmodelengine.id
+Ref: cars_cartitemconfiguration.transmission_id > cars_carmodeltransmission.id
+Ref: cars_cartitemconfiguration.brake_id > cars_carmodelbrake.id
+Ref: cars_cartitemconfiguration.exhaust_id > cars_carmodelexhaust.id
+Ref: cars_cartitemconfiguration.color_id > cars_carmodelcolor.id
+Ref: cars_cartitemconfiguration.wheel_package_id > cars_carmodelwheelpackage.id
+Ref: cars_cartitemfeature.configuration_id > cars_cartitemconfiguration.id
+Ref: cars_cartitemfeature.feature_id > cars_carmodelfeature.id
+Ref: cars_carmodelimage.car_model_id > cars_carmodel.id
+Ref: cars_accessory.brand_id > cars_brand.id
+Ref: cars_accessoryimage.accessory_id > cars_accessory.id
+Ref: cars_accessorycompatibility.accessory_id > cars_accessory.id
+Ref: cars_accessorycompatibility.car_id > cars_car.id
+Ref: cars_carunit_features.carunit_id > cars_carunit.id
+Ref: cars_carunit_features.carmodelfeature_id > cars_carmodelfeature.id
+Ref: cars_carunit.car_model_id > cars_carmodel.id
+Ref: cars_carunit.engine_id > cars_carmodelengine.id
+Ref: cars_carunit.transmission_id > cars_carmodeltransmission.id
+Ref: cars_carunit.brake_id > cars_carmodelbrake.id
+Ref: cars_carunit.exhaust_id > cars_carmodelexhaust.id
+Ref: cars_carunit.wheel_package_id > cars_carmodelwheelpackage.id
+Ref: cars_carunit.color_id > cars_carmodelcolor.id
+Ref: cars_order.customer_id > accounts_customerprofile.id
+Ref: cars_order.referrer_id > auth_user.id
+Ref: cars_order.created_by_id > auth_user.id
+Ref: cars_order.cancelled_by_id > auth_user.id
+Ref: cars_orderitem_features.orderitem_id > cars_orderitem.id
+Ref: cars_orderitem_features.carmodelfeature_id > cars_carmodelfeature.id
+Ref: cars_orderitem.order_id > cars_order.id
+Ref: cars_orderitem.car_model_id > cars_carmodel.id
+Ref: cars_orderitem.engine_id > cars_carmodelengine.id
+Ref: cars_orderitem.transmission_id > cars_carmodeltransmission.id
+Ref: cars_orderitem.brake_id > cars_carmodelbrake.id
+Ref: cars_orderitem.exhaust_id > cars_carmodelexhaust.id
+Ref: cars_orderitem.wheel_package_id > cars_carmodelwheelpackage.id
+Ref: cars_orderitem.color_id > cars_carmodelcolor.id
+Ref: cars_orderitem.unit_id > cars_carunit.id
+Ref: cars_payment.order_id > cars_order.id
+Ref: cars_purchase.supplier_id > cars_supplier.id
+Ref: cars_purchaseitem_features.purchaseitem_id > cars_purchaseitem.id
+Ref: cars_purchaseitem_features.carmodelfeature_id > cars_carmodelfeature.id
+Ref: cars_purchaseitem.purchase_id > cars_purchase.id
+Ref: cars_purchaseitem.car_model_id > cars_carmodel.id
+Ref: cars_purchaseitem.engine_id > cars_carmodelengine.id
+Ref: cars_purchaseitem.transmission_id > cars_carmodeltransmission.id
+Ref: cars_purchaseitem.brake_id > cars_carmodelbrake.id
+Ref: cars_purchaseitem.exhaust_id > cars_carmodelexhaust.id
+Ref: cars_purchaseitem.wheel_package_id > cars_carmodelwheelpackage.id
+Ref: cars_purchaseitem.color_id > cars_carmodelcolor.id
+Ref: cars_purchaseitem.used_car_id > cars_usedcar.id
+Ref: cars_purchaseitem.accessory_id > cars_accessory.id
+Ref: cars_supplierpayment.purchase_id > cars_purchase.id
+Ref: cars_supplierpayment.created_by_id > auth_user.id
+Ref: cars_cartaccessory.cart_id > cars_cart.id
+Ref: cars_cartaccessory.accessory_id > cars_accessory.id
+Ref: cars_orderaccessory.order_id > cars_order.id
+Ref: cars_orderaccessory.accessory_id > cars_accessory.id
+Ref: cars_cartusedcar.cart_id > cars_cart.id
+Ref: cars_cartusedcar.used_car_id > cars_usedcar.id
+Ref: cars_orderusedcar.order_id > cars_order.id
+Ref: cars_orderusedcar.used_car_id > cars_usedcar.id
+Ref: cars_delivery.order_id - cars_order.id
+Ref: cars_referralcode.user_id - auth_user.id
+Ref: cars_commission.order_id - cars_order.id
+Ref: cars_commission.referrer_id > auth_user.id
+Ref: cars_customercar.customer_id > accounts_customerprofile.id
+Ref: cars_customercar.unit_id - cars_carunit.id
+Ref: cars_customercar.used_car_id - cars_usedcar.id
+Ref: cars_customercar.order_id > cars_order.id
+Ref: cars_servicejob.car_id > cars_customercar.id
+Ref: cars_servicejob.created_by_id > auth_user.id
+Ref: cars_servicejobline.job_id > cars_servicejob.id
+Ref: cars_servicejobline.service_type_id > cars_servicetype.id
+Ref: cars_servicejobline.accessory_id > cars_accessory.id
+Ref: cars_servicepayment.job_id > cars_servicejob.id
+Ref: cars_warrantyclaim.car_id > cars_customercar.id
+Ref: cars_warrantyclaim.supplier_id > cars_supplier.id
+Ref: cars_warrantyclaim.job_id - cars_servicejob.id
+Ref: cars_warrantyclaim.created_by_id > auth_user.id
+
+TableGroup "Accounts and cart" {
+  auth_user
+  auth_group
+  auth_user_groups
+  accounts_customerprofile
+  cars_referralcode
+  cars_cart
+  cars_cartitem
+  cars_cartitemconfiguration
+  cars_cartitemfeature
+  cars_cartaccessory
+  cars_cartusedcar
+}
+
+TableGroup "Catalogue and options" {
+  cars_brand
+  cars_car
+  cars_carmodel
+  cars_carmodelspecification
+  cars_carmodelimage
+  cars_engine
+  cars_carmodelengine
+  cars_transmission
+  cars_carmodeltransmission
+  cars_brake
+  cars_carmodelbrake
+  cars_exhaust
+  cars_carmodelexhaust
+  cars_color
+  cars_carmodelcolor
+  cars_wheeldesign
+  cars_wheelsize
+  cars_tyre
+  cars_tyresize
+  cars_wheelpackage
+  cars_carmodelwheelpackage
+  cars_featurecategory
+  cars_feature
+  cars_carmodelfeature
+}
+
+TableGroup "Stock and accessories" {
+  cars_carunit
+  cars_carunit_features
+  cars_usedcar
+  cars_usedcarimage
+  cars_accessory
+  cars_accessoryimage
+  cars_accessorycompatibility
+}
+
+TableGroup "Orders and payments" {
+  cars_order
+  cars_orderitem
+  cars_orderitem_features
+  cars_orderaccessory
+  cars_orderusedcar
+  cars_payment
+  cars_delivery
+  cars_commission
+  cars_sitesettings
+}
+
+TableGroup "Purchases and suppliers" {
+  cars_supplier
+  cars_purchase
+  cars_purchaseitem
+  cars_purchaseitem_features
+  cars_supplierpayment
+}
+
+TableGroup "Service and warranty" {
+  cars_customercar
+  cars_servicetype
+  cars_servicejob
+  cars_servicejobline
+  cars_servicepayment
+  cars_warrantyclaim
+}

@@ -163,7 +163,8 @@ def field_meta(slug, name, field):
         info['choices'] = [{'value': k, 'label': v} for k, v in field.choices.items()]
     elif isinstance(field, serializers.PrimaryKeyRelatedField):
         info['type'] = 'fk'
-        info['target'] = MODEL_TO_SLUG.get(field.queryset.model)
+        # not field.queryset: a read-only field has none
+        info['target'] = MODEL_TO_SLUG.get(model_field.related_model)
         info['allow_null'] = field.allow_null
     elif isinstance(field, serializers.BooleanField):
         info['type'] = 'boolean'

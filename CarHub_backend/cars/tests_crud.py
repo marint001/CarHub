@@ -45,6 +45,15 @@ class StaffCrudTests(APITestCase):
         self.assertEqual(r.data['count'], 1)
         self.assertEqual(r.data['results'][0]['brand_label'], 'B')
 
+    def test_meta_works_for_every_resource(self):
+        from .staff_crud import RESOURCES
+        self.client.force_authenticate(self.staff)
+        for slug in RESOURCES:
+            with self.subTest(slug=slug):
+                self.assertEqual(self.client.get(f'/api/cars/staff/crud/{slug}/meta/').status_code, 200)
+        fields = self.client.get('/api/cars/staff/crud/referral-codes/meta/').data['fields']
+        self.assertTrue(next(f for f in fields if f['name'] == 'user')['read_only'])
+
 
 class InlineStyleTests(APITestCase):
     def test_child_rows_filtered_by_parent(self):
