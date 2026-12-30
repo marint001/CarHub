@@ -12,13 +12,15 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import Max, Q
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from accounts.roles import staff_role
+from accounts.roles import staff_can
 
 from .deposit import ORDER_EXPIRY_DAYS
+from .report_excel import MIME, build_excel
 from .models import (Accessory, Brand, CarUnit, Order, Payment, PurchaseItem, Purchase, Supplier, SupplierPayment,
                      UsedCar, PURCHASE_OPTION_FIELDS)
 
@@ -86,13 +88,18 @@ def customer_name(customer):
     return full or user.username
 
 
-def report_view(build):
-    """Wrap a report function as an Admin-only GET endpoint; a bad filter value gives 400 with a message."""
+def report_view(build, excel=None):
+    """Wrap a report function as a GET endpoint for roles with the Reports area; a bad filter value gives 400 with a message.
+    excel = the report's name in report_excel.py: ?export=xlsx then downloads the same data as an Excel file."""
     @api_view(['GET'])
-    @permission_classes([staff_role()])  # Admin only: shows costs and profit
+    @permission_classes([staff_can('reports')])  # shows costs and profit
     def view(request):
         try:
-            return Response(build(request.query_params))
+            data = build(request.query_params)
+            if excel and request.query_params.get('export') == 'xlsx':
+                return HttpResponse(build_excel(excel, data, request.query_params), content_type=MIME, headers={
+                    'Content-Disposition': f'attachment; filename="carhub-{excel}.xlsx"'})
+            return Response(data)
         except ValueError as e:
             return Response({'error': str(e)}, status=400)
     view.__name__ = build.__name__
@@ -582,11 +589,11 @@ def report_options(params):
     }
 
 
-sales = report_view(sales_report)
-best_sellers = report_view(best_sellers_report)
-stock = report_view(stock_report)
-money_flow = report_view(money_report)
-purchases = report_view(purchases_report)
+sales = report_view(sales_report, 'sales')
+best_sellers = report_view(best_sellers_report, 'best-sellers')
+stock = report_view(stock_report, 'stock')
+money_flow = report_view(money_report, 'money')
+purchases = report_view(purchases_report, 'purchases')
 options = report_view(report_options)
-service_jobs = report_view(service_report)
-warranty = report_view(warranty_report)
+service_jobs = report_view(service_report, 'service')
+warranty = report_view(warranty_report, 'warranty')

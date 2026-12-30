@@ -36,6 +36,9 @@ import NotificationsPage from './components/admin/Notifications/NotificationsPag
 import AdminSettings from './components/admin/Settings/AdminSettings';
 import UserList from './components/admin/Users/UserList';
 import UserForm from './components/admin/Users/UserForm';
+import RoleList from './components/admin/Roles/RoleList';
+import RoleForm from './components/admin/Roles/RoleForm';
+import FooterEditor from './components/admin/Website/FooterEditor';
 import ProtectedRoute from './components/common/ProtectedRoute';
 
 // Context
@@ -90,6 +93,10 @@ function App() {
               <Route path="users" element={<UserList />} />
               <Route path="users/new" element={<UserForm />} />
               <Route path="users/:id" element={<UserForm />} />
+              <Route path="roles" element={<RoleList />} />
+              <Route path="roles/new" element={<RoleForm />} />
+              <Route path="roles/:id" element={<RoleForm />} />
+              <Route path="website/footer" element={<FooterEditor />} />
             </Route>
             
             <Route path="*" element={<Navigate to="/admin" />} />

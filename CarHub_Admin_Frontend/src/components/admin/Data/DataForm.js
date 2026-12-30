@@ -62,7 +62,7 @@ const GenericDataForm = ({ slug, id }) => {
 
         const init = {};
         m.fields.forEach((f) => {
-          init[f.name] = f.type === 'boolean' ? false : '';
+          init[f.name] = f.type === 'boolean' ? !!f.default : '';
           if (searchParams.get(f.name)) init[f.name] = searchParams.get(f.name); // prefill from ?field=
         });
         if (isEditing) {

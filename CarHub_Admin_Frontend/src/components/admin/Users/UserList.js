@@ -15,6 +15,7 @@ const ROLE_COLORS = {
   admin: ['rgba(171,71,188,0.15)', '#AB47BC'], sales: ['rgba(66,165,245,0.15)', '#42A5F5'],
   stock: ['rgba(76,175,80,0.15)', '#4CAF50'], none: ['rgba(255,167,38,0.15)', '#FFA726'],
 };
+const CUSTOM = ['rgba(38,166,154,0.15)', '#26A69A']; // a role made on the Roles page
 const GREY = ['rgba(136,136,136,0.15)', '#888'];
 const Badge = ({ colors, children }) => <span className="badge" style={{ background: colors[0], color: colors[1] }}>{children}</span>;
 
@@ -45,6 +46,7 @@ const UserList = () => {
           <p className="page-subtitle">Staff accounts with their role, and customers</p>
         </div>
         <div className="header-actions">
+          <Link to="/admin/roles" className="btn btn-secondary">Roles</Link>
           <Link to="/admin/users/new" className="btn btn-primary"><FaPlus /> Add user</Link>
         </div>
       </div>
@@ -74,7 +76,7 @@ const UserList = () => {
                     <td>{`${u.first_name} ${u.last_name}`.trim() || '—'}</td>
                     <td>{u.email || u.phone || '—'}{u.email && u.phone && <div className="text-muted">{u.phone}</div>}</td>
                     <td>
-                      <Badge colors={ROLE_COLORS[u.role] || GREY}>{roleLabel(u.role)}</Badge>{' '}
+                      <Badge colors={ROLE_COLORS[u.role] || (u.role ? CUSTOM : GREY)}>{roleLabel(u)}</Badge>{' '}
                       {u.is_vip && <Badge colors={['rgba(255,215,0,0.15)', '#D4A800']}>VIP</Badge>}
                     </td>
                     <td>

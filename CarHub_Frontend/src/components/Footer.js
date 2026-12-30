@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useLoad } from '../services/catalog';
+import { getWebsite } from '../services/website';
+
+// Texts and links are edited in the admin dashboard (Website -> Footer).
+const FooterLink = ({ label, url }) => {
+  if (url.startsWith('/')) return <Link to={url} onClick={() => window.scrollTo(0, 0)}>{label}</Link>;
+  const newTab = /^https?:/i.test(url) ? { target: '_blank', rel: 'noopener noreferrer' } : {}; // not for tel: and mailto:
+  return <a href={url} {...newTab}>{label}</a>;
+};
 
 const Footer = () => {
+  const footer = useLoad('website', getWebsite).data?.footer;
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
@@ -14,12 +25,13 @@ const Footer = () => {
   return (
     <footer className="footer">
       <div className="footer-content">
-        <div className="footer-section"><div className="footer-logo"><span>🚗</span><span>CAR HUB</span></div><p>Experience the pinnacle of automotive luxury. Your journey to excellence starts here.</p></div>
-        <div className="footer-section"><h4>Quick Links</h4><a href="#">Home</a><a href="#">Vehicles</a><a href="#">Features</a><a href="#">Contact</a></div>
-        <div className="footer-section"><h4>Our Services</h4><a href="#">Test Drive</a><a href="#">Financing</a><a href="#">Trade-in</a><a href="#">Service Center</a></div>
+        <div className="footer-section"><div className="footer-logo"><span>🚗</span><span>CAR HUB</span></div>{footer?.about && <p>{footer.about}</p>}</div>
+        {(footer?.columns || []).filter((c) => c.links.length).map((c, i) => (
+          <div className="footer-section" key={i}><h4>{c.title}</h4>{c.links.map((l, j) => <FooterLink key={j} {...l} />)}</div>
+        ))}
         <div className="footer-section"><h4>Newsletter</h4><p>Subscribe for exclusive offers</p><form className="newsletter" onSubmit={handleNewsletter}><input type="email" placeholder="Your email" value={newsletterEmail} onChange={(e) => setNewsletterEmail(e.target.value)} required /><button type="submit">{submitted ? '✓' : 'Subscribe'}</button></form></div>
       </div>
-      <div className="footer-bottom"><p>&copy; 2024 CAR HUB. All rights reserved. | Designed with passion for automotive excellence</p></div>
+      <div className="footer-bottom"><p>&copy; {new Date().getFullYear()} CAR HUB. {footer?.bottom}</p></div>
       <button className="scroll-to-top" onClick={scrollToTop}>↑</button>
     </footer>
   );

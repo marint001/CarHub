@@ -20,7 +20,9 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 
-from accounts.roles import AnyStaffRole, SALES, STOCK, staff_role
+from accounts.roles import AdminOnly, AnyStaffRole, staff_can
+
+from website.models import Testimonial
 
 from . import models as m
 
@@ -88,18 +90,37 @@ RESOURCES = {
     'referral-codes': dict(model=m.ReferralCode, label='Referral codes', group='Referral', search=['code', 'user__username'],
                           readonly=['user'], columns=['code', 'user', 'created_at']),
     'purchase-items': dict(model=m.PurchaseItem, label='Purchase items', group='Purchasing', search=['description', 'purchase__supplier__name']),
+    # --- Customer website --- (the footer has its own page, website/views.py)
+    'testimonials': dict(model=Testimonial, label='Testimonials', group='Website', search=['name', 'detail', 'text'],
+                          columns=['image', 'name', 'detail', 'rating', 'display_order', 'is_visible']),
 }
 
-# Who may use a resource: these belong to Sales; everything else belongs to Stock, and Sales may only
-# read it (dropdowns on the order and service pages), except the purchase tables.
-SALES_SLUGS = {'deliveries', 'order-accessories', 'service-types', 'referral-codes'}
-STOCK_ONLY_SLUGS = {'purchases', 'purchase-items'}
+# Which area of the Roles page a resource belongs to (accounts/roles.py). A resource that is not listed = 'parts'
+# (brands, car names, engines, colors, features...). model-* = the options of a new car model.
+AREA_OF = {
+    'deliveries': 'orders', 'order-accessories': 'orders', 'referral-codes': 'orders',
+    'service-types': 'service',
+    'car-models': 'new_cars', 'used-car-choices': 'used_cars',
+    'accessories': 'accessories', 'accessory-images': 'accessories', 'accessory-compatibility': 'accessories',
+    'suppliers': 'purchases', 'purchases': 'purchases', 'purchase-items': 'purchases',
+    'testimonials': 'website',
+}
+CATALOGUE = ['parts', 'new_cars', 'used_cars', 'accessories']
+
+
+def area_of(slug):
+    return AREA_OF.get(slug) or ('new_cars' if slug.startswith('model-') else 'parts')
 
 
 def permission_for(slug):
-    if slug in SALES_SLUGS:
-        return staff_role(SALES)
-    return staff_role(STOCK, read=[] if slug in STOCK_ONLY_SLUGS else [SALES])
+    """Changing needs Edit on the resource's own area. The catalogue may also be READ by every role that works
+    with cars: its forms have dropdowns with brands, models, accessories..."""
+    area = area_of(slug)
+    if area in CATALOGUE:
+        return staff_can(area, read_for=[*CATALOGUE, 'orders', 'service', 'purchases'])
+    if slug == 'suppliers':
+        return staff_can(area, read_for=['service'])  # a warranty claim can be paid by a supplier
+    return staff_can(area)
 
 
 MODEL_TO_SLUG = {c['model']: slug for slug, c in RESOURCES.items()}
@@ -181,6 +202,7 @@ def field_meta(slug, name, field):
         info['allow_null'] = field.allow_null
     elif isinstance(field, serializers.BooleanField):
         info['type'] = 'boolean'
+        info['default'] = model_field.default is True  # a new row starts ticked, like the model says
     elif isinstance(field, serializers.ImageField):
         info['type'] = 'image'
     elif isinstance(field, serializers.DecimalField):
@@ -213,7 +235,7 @@ def default_columns(slug, serializer_cls):
 
 
 class CrudViewSet(viewsets.ModelViewSet):
-    permission_classes = [staff_role()]  # make_viewset sets the real one per resource
+    permission_classes = [AdminOnly]  # make_viewset sets the real one per resource
     pagination_class = CrudPagination
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]

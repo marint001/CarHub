@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FaArrowLeft, FaKey, FaSave } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
 import { useAuth } from '../../../context/AuthContext';
-import { getUser, resetPassword, saveUser } from '../services/users';
-import { ROLES } from '../access';
+import { getUser, listRoles, resetPassword, saveUser } from '../services/users';
 
-const EMPTY = { username: '', password: '', first_name: '', last_name: '', email: '', phone: '', role: 'sales', is_vip: false, is_active: true };
+const EMPTY = { username: '', password: '', first_name: '', last_name: '', email: '', phone: '', role: null, is_vip: false, is_active: true };
 const PASSWORD_HELP = 'At least 8 characters, not only numbers, not a common password and not like the username.';
 
 const errorsFrom = (err) => {
@@ -21,6 +20,7 @@ const UserForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user: me } = useAuth();
+  const [roles, setRoles] = useState([]);
   const [saved, setSaved] = useState(null); // the user as stored on the server
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -32,6 +32,8 @@ const UserForm = () => {
     setSaved(u);
     setValues(Object.fromEntries(Object.keys(EMPTY).map((k) => [k, u[k] ?? ''])));
   };
+
+  useEffect(() => { listRoles().then(setRoles).catch(() => toast.error('Failed to load the roles')); }, []);
 
   useEffect(() => {
     setErrors({});
@@ -54,6 +56,7 @@ const UserForm = () => {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (values.role === null) { setErrors({ role: 'Choose a role.' }); return; }
     if (saved?.is_active && !values.is_active
       && !window.confirm(`Deactivate ${saved.username}? They can no longer log in. Their orders and history stay.`)) return;
     const { username, password, role, phone, is_vip: isVip, ...body } = values;
@@ -132,15 +135,16 @@ const UserForm = () => {
 
           <div className="form-section">
             <h3 className="form-section-title">Role</h3>
-            {[...Object.entries(ROLES), ['', { label: 'Customer', help: 'Can only use the website, not this dashboard' }]].map(([key, r]) => (
-              <div key={key || 'customer'} style={{ marginBottom: 10 }}>
+            {[...roles, { slug: '', name: 'Customer', description: 'Can only use the website, not this dashboard' }].map((r) => (
+              <div key={r.slug || 'customer'} style={{ marginBottom: 10 }}>
                 <label className="checkbox-line">
-                  <input type="radio" name="role" checked={values.role === key} onChange={() => set('role', key)}
+                  <input type="radio" name="role" checked={values.role === r.slug} onChange={() => set('role', r.slug)}
                          disabled={isMe || saved?.is_superuser} />
-                  <span><strong>{r.label}</strong> — {r.help}</span>
+                  <span><strong>{r.name}</strong>{r.description && ` — ${r.description}`}</span>
                 </label>
               </div>
             ))}
+            <small>What each role may do: <Link to="/admin/roles">Roles</Link></small>
             {values.role === 'none' && <p className="page-help">This staff account has no role yet, so it cannot open anything. Choose one.</p>}
             {isMe && <small>You cannot change your own role or deactivate yourself.</small>}
             {errors.role && <span className="error-message">{errors.role}</span>}
