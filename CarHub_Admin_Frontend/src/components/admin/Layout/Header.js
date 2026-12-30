@@ -50,7 +50,7 @@ const Header = ({ sidebarOpen, setSidebarOpen, toggleCollapsed }) => {
           </div>
           <div className="user-info">
             <span className="user-name">{user?.name || 'John Admin'}</span>
-            <span className="user-role">{roleLabel(user?.role)}</span>
+            <span className="user-role">{roleLabel(user)}</span>
           </div>
           <div className="secure-badge">
             <FaShieldAlt />

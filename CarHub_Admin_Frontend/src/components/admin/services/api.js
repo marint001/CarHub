@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { toast } from 'react-toastify';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
 
@@ -67,6 +68,10 @@ client.interceptors.response.use(
     }
     if (error.response?.status === 401 && !isTokenCall) {
       logOut();
+    }
+    if (error.response?.status === 403 && original?.method !== 'get') {
+      // many pages only say "Save failed"; this says why
+      toast.error(error.response.data?.detail || 'Your role does not allow this.', { toastId: 'not-allowed' });
     }
     return Promise.reject(error);
   }

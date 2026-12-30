@@ -3,7 +3,7 @@ from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 
-from accounts.roles import AnyStaffRole, SALES, STOCK, staff_role
+from accounts.roles import AREAS, AnyStaffRole, staff_can
 from django.shortcuts import get_object_or_404
 
 from .models import UsedCar, UsedCarImage, Car, Transmission, Color, FuelType
@@ -58,7 +58,7 @@ class StaffUsedCarSerializer(serializers.ModelSerializer):
 
 
 class StaffUsedCarViewSet(viewsets.ModelViewSet):
-    permission_classes = [staff_role(STOCK, read=[SALES])]
+    permission_classes = [staff_can('used_cars', read_for=['orders', 'service', 'purchases'])]
     serializer_class = StaffUsedCarSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -84,7 +84,7 @@ class StaffUsedCarViewSet(viewsets.ModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([staff_role(STOCK, read=[SALES])])
+@permission_classes([staff_can('used_cars', read_for=['orders', 'service', 'purchases'])])
 def used_car_options(request):
     """Dropdown data for the used-car form."""
     return Response({
@@ -222,7 +222,7 @@ class StaffOrderSerializer(serializers.ModelSerializer):
 
 class StaffOrderViewSet(viewsets.ModelViewSet):
     """List/detail/status update. No create or delete: orders come from customers."""
-    permission_classes = [staff_role(SALES)]
+    permission_classes = [staff_can('orders')]
     serializer_class = StaffOrderSerializer
     http_method_names = ['get', 'patch', 'head', 'options']
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -264,7 +264,7 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
 
 
 @api_view(['GET', 'PATCH'])
-@permission_classes([staff_role(read=[SALES, STOCK])])
+@permission_classes([staff_can('settings', read_for=list(AREAS))])  # every role may read them
 def site_settings(request):
     settings_obj, _ = SiteSettings.objects.get_or_create(pk=1)
     if request.method == 'PATCH':
@@ -410,7 +410,7 @@ class StaffUnitSerializer(serializers.ModelSerializer):
 
 
 class StaffUnitViewSet(viewsets.ModelViewSet):
-    permission_classes = [staff_role(STOCK, read=[SALES])]
+    permission_classes = [staff_can('new_cars', read_for=['orders', 'service', 'purchases'])]
     serializer_class = StaffUnitSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['code', 'vin', 'car_model__car__name', 'car_model__car__brand__name']
@@ -435,7 +435,7 @@ class StaffUnitViewSet(viewsets.ModelViewSet):
 
 
 @api_view(['GET'])
-@permission_classes([staff_role(STOCK, read=[SALES])])
+@permission_classes([staff_can('new_cars', read_for=['orders', 'service', 'purchases'])])
 def unit_options(request):
     """Choices for the unit form: the options offered by one car model."""
     car_model = get_object_or_404(CarModel, pk=request.query_params.get('car_model'))
@@ -465,7 +465,7 @@ def unit_options(request):
 
 
 @api_view(['GET'])
-@permission_classes([staff_role(STOCK, read=[SALES])])
+@permission_classes([staff_can('new_cars', read_for=['orders', 'service', 'purchases'])])
 def unit_choices(request):
     return Response({
         'statuses': [{'value': v, 'label': l} for v, l in CarUnit.Status.choices],
@@ -485,7 +485,7 @@ def _release_unit(unit, ignore_item=None):
 
 
 @api_view(['PATCH'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('orders')])
 def order_item_assign_unit(request, pk):
     item = get_object_or_404(OrderItem.objects.select_related('car_model', 'unit'), pk=pk)
     if 'unit' not in request.data:
@@ -515,7 +515,7 @@ def order_item_assign_unit(request, pk):
 
 
 @api_view(['GET'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('orders')])
 def order_item_suggestions(request, pk):
     """Available units with exactly the configuration this item ordered."""
     item = get_object_or_404(OrderItem.objects.prefetch_related('features'), pk=pk)
@@ -534,7 +534,7 @@ def order_item_suggestions(request, pk):
 
 
 @api_view(['POST'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('orders')])
 def order_add_payment(request, pk):
     order = get_object_or_404(Order, pk=pk)
     kind, method = request.data.get('kind'), request.data.get('method')
@@ -625,7 +625,7 @@ def order_add_payment(request, pk):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('orders')])
 def order_cancel(request, pk):
     """GET ?by=customer|shop: what would happen (kept / refund). POST {"by", "reason"}: cancel.
     A reason is required when the shop cancels."""
@@ -643,7 +643,7 @@ def order_cancel(request, pk):
 
 
 @api_view(['POST'])
-@permission_classes([staff_role(STOCK)])
+@permission_classes([staff_can('purchases')])
 def purchase_receive(request, pk):
     from .purchasing import receive_purchase
     get_object_or_404(Purchase, pk=pk)
@@ -655,7 +655,7 @@ def purchase_receive(request, pk):
 
 
 @api_view(['POST'])
-@permission_classes([staff_role(STOCK)])
+@permission_classes([staff_can('purchases')])
 def purchase_cancel(request, pk):
     from .purchasing import cancel_purchase
     get_object_or_404(Purchase, pk=pk)
@@ -667,7 +667,7 @@ def purchase_cancel(request, pk):
 
 
 @api_view(['DELETE'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('orders')])
 def payment_delete(request, pk):
     get_object_or_404(Payment, pk=pk).delete()
     return Response(status=204)
@@ -677,7 +677,7 @@ def payment_delete(request, pk):
 # ---------- used car added by staff to an existing order ----------
 
 @api_view(['POST'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('orders')])
 def order_add_used_car(request, pk):
     """Body {"used_car": <id>}. Price = the used car's price for this customer (VIP-aware), added to the order total.
     If the deposit is already paid the car is reserved at once; otherwise when the deposit is paid."""
@@ -703,7 +703,7 @@ def order_add_used_car(request, pk):
 
 
 @api_view(['DELETE'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('orders')])
 def order_used_car_delete(request, pk):
     from django.db import transaction
     from django.db.models import F
@@ -748,7 +748,7 @@ class StaffCommissionSerializer(serializers.ModelSerializer):
 
 class StaffCommissionViewSet(viewsets.ModelViewSet):
     """List and mark paid/unpaid. Commissions are created by the system when an order is completed."""
-    permission_classes = [staff_role(read=[SALES])]
+    permission_classes = [staff_can('commissions')]
     serializer_class = StaffCommissionSerializer
     http_method_names = ['get', 'patch', 'head', 'options']
     filter_backends = [filters.SearchFilter]
@@ -830,7 +830,7 @@ class StaffCustomerSerializer(serializers.ModelSerializer):
 
 class StaffCustomerViewSet(viewsets.ModelViewSet):
     """Search, create and edit customers (used by the walk-in New order page). No delete: orders point to them."""
-    permission_classes = [staff_role(SALES)]
+    permission_classes = [staff_can('orders', read_for=['service'])]
     serializer_class = StaffCustomerSerializer
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
     filter_backends = [filters.SearchFilter]
@@ -841,7 +841,7 @@ class StaffCustomerViewSet(viewsets.ModelViewSet):
 # ---------- walk-in sale: staff create an order ----------
 
 @api_view(['POST'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('orders')])
 def order_create_walk_in(request):
     """Body: {customer, cars: [{unit} | {car_model, engine, ..., feature_ids}], used_cars: [{used_car}],
     accessories: [{accessory, quantity}], any line may have "price" ("unit_price" for accessories),

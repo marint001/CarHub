@@ -6623,3 +6623,86 @@ input[type="file"]::-webkit-file-upload-button:hover {
 .supplier-contact > span { display: inline-flex; align-items: center; gap: 8px; }
 .supplier-contact svg { color: var(--accent-text); }
 .page-title a { color: inherit; text-decoration: underline; text-decoration-color: rgba(var(--accent-rgb), 0.5); }
+
+/* ============================================
+   ROLES, WEBSITE EDITOR
+   ============================================ */
+/* a page the role may only look at (Layout.js): no buttons that would be refused by the server */
+.view-only .btn-primary,
+.view-only .btn-danger,
+.view-only button[type="submit"],
+.view-only a[href$="/new"],
+.view-only .action-btn.delete,
+.view-only .btn-quick-add,
+.view-only .preview-remove {
+  display: none;
+}
+
+.role-table td:not(:first-child),
+.role-table th:not(:first-child) {
+  text-align: center;
+  width: 110px;
+}
+
+.role-table input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.footer-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
+}
+
+.footer-column {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.footer-column input,
+.footer-column select {
+  width: 100%;
+}
+
+.footer-column-head,
+.footer-link-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.footer-link-row {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.footer-link-fields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.footer-column-head {
+  margin-bottom: 12px;
+}
+
+.footer-column-head input {
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .footer-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .role-table td:not(:first-child),
+  .role-table th:not(:first-child) {
+    width: 64px;
+  }
+}

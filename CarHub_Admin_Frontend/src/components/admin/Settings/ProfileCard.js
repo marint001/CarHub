@@ -57,7 +57,7 @@ const ProfileCard = () => {
           <div className="avatar-circle">{initials}</div>
           <div className="avatar-info">
             <span className="avatar-name">{name}</span>
-            <span className="avatar-role">{roleLabel(user?.role)} · logs in as {user?.username}</span>
+            <span className="avatar-role">{roleLabel(user)} · logs in as {user?.username}</span>
           </div>
         </div>
 

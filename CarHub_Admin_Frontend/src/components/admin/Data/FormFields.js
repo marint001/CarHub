@@ -118,7 +118,7 @@ export const QuickAddModal = ({ slug, prefill = {}, onClose, onCreated }) => {
         await Promise.all(targets.map(async (t) => { opts[t] = await getOptions(t); }));
         const init = {};
         m.fields.forEach((f) => {
-          init[f.name] = f.type === 'boolean' ? false : '';
+          init[f.name] = f.type === 'boolean' ? !!f.default : '';
           if (prefill[f.name] !== undefined && prefill[f.name] !== '') init[f.name] = String(prefill[f.name]);
         });
         setOptionsState(opts);

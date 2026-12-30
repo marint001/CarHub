@@ -17,8 +17,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from .models import CustomerProfile
-from .roles import ROLE_GROUPS, VIP_GROUP, role_of, set_role, staff_role
+from .models import CustomerProfile, StaffRole
+from .roles import ADMIN, VIP_GROUP, AdminOnly, role_name_of, role_of, set_role
 
 
 def check_password_rules(password, user):
@@ -30,7 +30,7 @@ def check_password_rules(password, user):
 
 class StaffUserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False)
-    role = serializers.ChoiceField(choices=list(ROLE_GROUPS), allow_blank=True, required=False, write_only=True)
+    role = serializers.CharField(allow_blank=True, required=False, write_only=True)  # slug of a role
     is_vip = serializers.BooleanField(required=False, write_only=True)
     phone = serializers.CharField(max_length=20, allow_blank=True, required=False, write_only=True)
 
@@ -45,10 +45,16 @@ class StaffUserSerializer(serializers.ModelSerializer):
         profile = getattr(user, 'customer_profile', None)
         # '' = customer, 'none' = staff account nobody gave a role yet
         data['role'] = (role_of(user) or 'none') if user.is_staff else ''
+        data['role_name'] = role_name_of(user)
         data['is_vip'] = any(g.name == VIP_GROUP for g in user.groups.all())
         data['phone'] = profile.phone if profile else ''
         data['has_password'] = user.has_usable_password()
         return data
+
+    def validate_role(self, value):
+        if value and not StaffRole.objects.filter(slug=value).exists():
+            raise serializers.ValidationError('This role does not exist (any more). Reload the page.')
+        return value
 
     def validate_phone(self, value):
         value = value.strip()
@@ -111,23 +117,23 @@ class StaffUserSerializer(serializers.ModelSerializer):
 
 
 class StaffUserViewSet(viewsets.ModelViewSet):
-    permission_classes = [staff_role()]  # Admin only
+    permission_classes = [AdminOnly]
     serializer_class = StaffUserSerializer
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
     filter_backends = [filters.SearchFilter]
     search_fields = ['username', 'first_name', 'last_name', 'email', 'customer_profile__phone']
 
     def get_queryset(self):
-        qs = User.objects.select_related('customer_profile').prefetch_related('groups').order_by('-date_joined', '-id')
+        qs = User.objects.select_related('customer_profile').prefetch_related('groups__staff_role__group').order_by('-date_joined', '-id')
         params = self.request.query_params
         if params.get('type') in ('staff', 'customer'):
             qs = qs.filter(is_staff=params['type'] == 'staff')
         if params.get('active') in ('1', '0'):
             qs = qs.filter(is_active=params['active'] == '1')
         role = params.get('role')
-        if role in ROLE_GROUPS:
-            ids = set(User.objects.filter(is_staff=True, groups__name=ROLE_GROUPS[role]).values_list('id', flat=True))
-            if role == 'admin':
+        if role:
+            ids = set(User.objects.filter(is_staff=True, groups__staff_role__slug=role).values_list('id', flat=True))
+            if role == ADMIN:
                 ids |= set(User.objects.filter(is_staff=True, is_superuser=True).values_list('id', flat=True))
             qs = qs.filter(id__in=ids)
         return qs

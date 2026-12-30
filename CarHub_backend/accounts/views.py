@@ -8,7 +8,7 @@ from .serializers import CustomerRegisterSerializer, ProfileUpdateSerializer, Ch
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from cars.models import ReferralCode
-from .roles import AnyStaffRole, role_of
+from .roles import AnyStaffRole, access_of, role_name_of, role_of
 
 @api_view(['GET'])
 @permission_classes([AnyStaffRole])
@@ -110,7 +110,9 @@ def staff_me(request):
         "first_name": user.first_name,
         "last_name": user.last_name,
         "is_superuser": user.is_superuser,
-        "role": role_of(user),  # admin | sales | stock
+        "role": role_of(user),  # admin | sales | stock | any role made on the Roles page
+        "role_name": role_name_of(user),
+        "access": access_of(user),  # {"orders": "edit", "used_cars": "view"}
         # staff can refer customers too; same code table as customers
         "referral_code": ReferralCode.for_user(user).code,
     })
