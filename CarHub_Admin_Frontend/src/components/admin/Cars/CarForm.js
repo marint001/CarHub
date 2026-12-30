@@ -121,7 +121,8 @@ const CarForm = () => {
       if (data && typeof data === 'object') {
         setErrors(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, [].concat(v).join(' ')])));
       }
-      toast.error('Save failed - check the form');
+      toast.error(data?.detail || (err.response?.status === 400 ? 'Save failed - check the form'
+        : `Save failed (${err.response ? `server error ${err.response.status}` : 'no answer from the server'})`));
     } finally {
       setLoading(false);
     }

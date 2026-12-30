@@ -1,5 +1,10 @@
 from django.urls import path
+from rest_framework.routers import DefaultRouter
+from .staff_users import StaffUserViewSet
 from .views import user_list, register_customer, customer_profile, change_password, staff_me
+
+router = DefaultRouter()
+router.register('staff/users', StaffUserViewSet, basename='staff-user')
 
 urlpatterns = [
     path('users/', user_list),
@@ -8,3 +13,6 @@ urlpatterns = [
     path('change-password/', change_password),
     path('staff/me/', staff_me)
 ]
+
+urlpatterns += router.urls
+

@@ -4,9 +4,10 @@ import {
   FaCar, FaTachometerAlt, FaCog, FaSignOutAlt, FaEnvelope, FaChartLine, FaShieldAlt, FaShoppingCart,
   FaTags, FaCogs, FaPalette, FaListUl, FaLayerGroup, FaCircle, FaRuler, FaWrench, FaPlug, FaBolt,
   FaTruck, FaBoxOpen, FaHandshake, FaTools, FaCarSide, FaPlus, FaWarehouse, FaChevronDown, FaChevronRight,
-  FaCashRegister, FaTicketAlt, FaIdBadge, FaClipboardList, FaDotCircle,
+  FaCashRegister, FaTicketAlt, FaIdBadge, FaClipboardList, FaDotCircle, FaUsers,
 } from 'react-icons/fa';
 import { useAuth } from '../../../context/AuthContext';
+import { canOpen } from '../access';
 
 // The whole menu. Each section can be folded; the open/closed state is remembered in the browser.
 // match(pathname) = optional custom rule for when a link is highlighted.
@@ -106,6 +107,7 @@ const SECTIONS = [
   {
     title: 'System',
     items: [
+      { path: '/admin/users', icon: <FaUsers />, label: 'Users' },
       { path: '/admin/settings', icon: <FaCog />, label: 'Settings' },
     ],
   },
@@ -121,9 +123,13 @@ const loadOpen = () => {
 };
 
 const Sidebar = ({ sidebarOpen, setSidebarOpen, collapsed }) => {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(loadOpen);
+  // only what this role may open (rules in ../access.js)
+  const sections = SECTIONS
+    .map((s) => ({ ...s, items: s.items.filter((i) => canOpen(user?.role, i.path)) }))
+    .filter((s) => s.items.length);
 
   // Always unfold the section of the page you are on
   useEffect(() => {
@@ -153,7 +159,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, collapsed }) => {
         </div>
 
         <nav className="sidebar-nav">
-          {SECTIONS.map((section) => {
+          {sections.map((section) => {
             const isOpen = collapsed || open[section.title];
             const hasActive = section.items.some((i) => isActive(i, pathname));
             return (

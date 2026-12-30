@@ -18,8 +18,9 @@ from decimal import Decimal
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
+
+from accounts.roles import STOCK, staff_role
 
 from .models import (PURCHASE_OPTION_FIELDS, Accessory, Car, CarModel, Color, FuelType, Purchase, Supplier,
                      SupplierPayment, Transmission, UsedCar)
@@ -109,7 +110,7 @@ def _queryset():
 
 
 @api_view(['GET'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def purchase_list(request):
     qs = _queryset().order_by('-created_at', '-id')
     status = request.query_params.get('status')
@@ -146,13 +147,13 @@ def purchase_list(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def purchase_detail(request, pk):
     return Response(_purchase_dict(get_object_or_404(_queryset(), pk=pk), detail=True))
 
 
 @api_view(['POST'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def purchase_create(request):
     try:
         purchase = create_purchase(request.data, request.user)
@@ -164,7 +165,7 @@ def purchase_create(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def purchase_add_payment(request, pk):
     get_object_or_404(Purchase, pk=pk)
     d = request.data
@@ -183,7 +184,7 @@ def purchase_add_payment(request, pk):
 
 
 @api_view(['DELETE'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def supplier_payment_delete(request, pk):
     sp = get_object_or_404(SupplierPayment, pk=pk)
     purchase_id = sp.purchase_id
@@ -192,7 +193,7 @@ def supplier_payment_delete(request, pk):
 
 
 @api_view(['GET'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def purchase_options(request):
     return Response({
         'suppliers': [{'id': s.id, 'label': s.name} for s in Supplier.objects.filter(is_active=True).order_by('name')],
@@ -231,7 +232,7 @@ def _supplier_info(s):
 
 
 @api_view(['GET'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def supplier_list(request):
     suppliers = Supplier.objects.prefetch_related('purchases__items', 'purchases__supplier_payments').order_by('name')
     search = (request.query_params.get('search') or '').strip()
@@ -249,7 +250,7 @@ def supplier_list(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def supplier_detail(request, pk):
     s = get_object_or_404(Supplier, pk=pk)
     purchases = list(_queryset().filter(supplier=s).order_by('-created_at', '-id'))
@@ -267,7 +268,7 @@ def supplier_detail(request, pk):
 
 
 @api_view(['POST'])
-@permission_classes([IsAdminUser])
+@permission_classes([staff_role(STOCK)])
 def supplier_pay(request, pk):
     get_object_or_404(Supplier, pk=pk)
     d = request.data

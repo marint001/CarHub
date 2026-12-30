@@ -110,6 +110,7 @@ DATABASES = {
 }
 
 REST_FRAMEWORK = {
+    'EXCEPTION_HANDLER': 'config.exceptions.api_exception_handler',
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
         'rest_framework.authentication.BasicAuthentication'
@@ -124,6 +125,7 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
     'AUTH_HEADER_TYPES': ('Bearer',),
+    'UPDATE_LAST_LOGIN': True,  # shown on the Users page
 }
 
 # Password validation
@@ -165,6 +167,18 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# With DEBUG off Django only e-mails crashes, so a 500 left no trace on the server. Write them to stderr:
+# gunicorn passes that on to the service log (`journalctl -u <service>`).
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {'plain': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'}},
+    'handlers': {'stderr': {'class': 'logging.StreamHandler', 'level': 'ERROR', 'formatter': 'plain',
+                            'filters': ['require_debug_false']}},
+    'filters': {'require_debug_false': {'()': 'django.utils.log.RequireDebugFalse'}},
+    'loggers': {'django.request': {'handlers': ['stderr']}},
+}
 
 # Production hardening (only when DEBUG is off). Nginx terminates HTTPS.
 if not DEBUG:

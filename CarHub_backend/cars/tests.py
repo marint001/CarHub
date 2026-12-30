@@ -15,7 +15,7 @@ class Base(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user('buyer', password='x')
         self.customer = CustomerProfile.objects.create(user=self.user)
-        self.staff = User.objects.create_user('staff', password='x', is_staff=True)
+        self.staff = User.objects.create_user('staff', password='x', is_staff=True, is_superuser=True)
         brand = Brand.objects.create(name='Toyota')
         self.car = Car.objects.create(brand=brand, name='Corolla')
         self.car_model = CarModel.objects.create(car=self.car, year=2025, price=Decimal('20000'))

@@ -14,8 +14,9 @@ from decimal import Decimal
 from django.db.models import Max, Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
+
+from accounts.roles import staff_role
 
 from .deposit import ORDER_EXPIRY_DAYS
 from .models import (Accessory, Brand, CarUnit, Order, Payment, PurchaseItem, Purchase, Supplier, SupplierPayment,
@@ -86,9 +87,9 @@ def customer_name(customer):
 
 
 def report_view(build):
-    """Wrap a report function as a staff-only GET endpoint; a bad filter value gives 400 with a message."""
+    """Wrap a report function as an Admin-only GET endpoint; a bad filter value gives 400 with a message."""
     @api_view(['GET'])
-    @permission_classes([IsAdminUser])
+    @permission_classes([staff_role()])  # Admin only: shows costs and profit
     def view(request):
         try:
             return Response(build(request.query_params))
