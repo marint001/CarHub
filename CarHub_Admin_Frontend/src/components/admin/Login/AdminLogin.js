@@ -22,7 +22,10 @@ const AdminLogin = () => {
       toast.success('Welcome back! 🚗');
       navigate('/admin/dashboard');
     } catch (error) {
-      toast.error('Invalid username or password, or not a staff account');
+      const status = error.response?.status;
+      toast.error(status === 401 ? 'Wrong username or password, or the account is deactivated'
+        : status === 403 ? 'This account has no staff role. Ask an administrator.'
+          : 'Could not log in: no answer from the server');
     } finally {
       setLoading(false);
     }

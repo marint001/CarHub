@@ -34,6 +34,8 @@ import CustomerCars from './components/admin/Service/CustomerCars';
 import WarrantyClaims from './components/admin/Service/WarrantyClaims';
 import NotificationsPage from './components/admin/Notifications/NotificationsPage';
 import AdminSettings from './components/admin/Settings/AdminSettings';
+import UserList from './components/admin/Users/UserList';
+import UserForm from './components/admin/Users/UserForm';
 import ProtectedRoute from './components/common/ProtectedRoute';
 
 // Context
@@ -85,6 +87,9 @@ function App() {
               <Route path="warranty" element={<WarrantyClaims />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="settings" element={<AdminSettings />} />
+              <Route path="users" element={<UserList />} />
+              <Route path="users/new" element={<UserForm />} />
+              <Route path="users/:id" element={<UserForm />} />
             </Route>
             
             <Route path="*" element={<Navigate to="/admin" />} />

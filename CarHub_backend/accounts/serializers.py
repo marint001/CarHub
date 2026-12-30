@@ -68,6 +68,14 @@ class ProfileUpdateSerializer(serializers.Serializer):
     gender = serializers.CharField(required=False, allow_blank=True, max_length=20)
 
 
+class StaffProfileSerializer(serializers.ModelSerializer):
+    """What a staff member may change about themselves (PATCH /api/accounts/staff/me/).
+    Role and active are changed by an administrator on the Users page."""
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name', 'email']
+
+
 class ChangePasswordSerializer(serializers.Serializer):
     current_password = serializers.CharField()
     new_password = serializers.CharField()

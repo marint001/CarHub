@@ -6,7 +6,7 @@ from .models import Brand, Car, Color, UsedCar, Transmission
 
 class StaffCrudTests(APITestCase):
     def setUp(self):
-        self.staff = User.objects.create_user('staff1', password='x', is_staff=True)
+        self.staff = User.objects.create_user('staff1', password='x', is_staff=True, is_superuser=True)
         self.customer = User.objects.create_user('cust1', password='x')
 
     def test_requires_staff(self):
@@ -58,7 +58,7 @@ class StaffCrudTests(APITestCase):
 class InlineStyleTests(APITestCase):
     def test_child_rows_filtered_by_parent(self):
         from .models import CarModel, Engine, CarModelEngine
-        staff = User.objects.create_user('s2', password='x', is_staff=True)
+        staff = User.objects.create_user('s2', password='x', is_staff=True, is_superuser=True)
         self.client.force_authenticate(staff)
         b = Brand.objects.create(name='B')
         car = Car.objects.create(brand=b, name='C')
@@ -79,7 +79,7 @@ class UnitAndOrderTests(APITestCase):
         from .models import (CarModel, CarModelEngine, Engine, FeatureCategory, Feature, CarModelFeature,
                              CarModelColor, CarUnit, Order, OrderItem)
         from accounts.models import CustomerProfile
-        self.staff = User.objects.create_user('s3', password='x', is_staff=True)
+        self.staff = User.objects.create_user('s3', password='x', is_staff=True, is_superuser=True)
         self.client.force_authenticate(self.staff)
         b = Brand.objects.create(name='B'); car = Car.objects.create(brand=b, name='C')
         self.cm = CarModel.objects.create(car=car, year=2024, price=100)

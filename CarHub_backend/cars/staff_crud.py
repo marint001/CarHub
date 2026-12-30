@@ -18,8 +18,9 @@ from rest_framework import serializers, viewsets, filters, status
 from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
+
+from accounts.roles import AnyStaffRole, SALES, STOCK, staff_role
 
 from . import models as m
 
@@ -88,6 +89,18 @@ RESOURCES = {
                           readonly=['user'], columns=['code', 'user', 'created_at']),
     'purchase-items': dict(model=m.PurchaseItem, label='Purchase items', group='Purchasing', search=['description', 'purchase__supplier__name']),
 }
+
+# Who may use a resource: these belong to Sales; everything else belongs to Stock, and Sales may only
+# read it (dropdowns on the order and service pages), except the purchase tables.
+SALES_SLUGS = {'deliveries', 'order-accessories', 'service-types', 'referral-codes'}
+STOCK_ONLY_SLUGS = {'purchases', 'purchase-items'}
+
+
+def permission_for(slug):
+    if slug in SALES_SLUGS:
+        return staff_role(SALES)
+    return staff_role(STOCK, read=[] if slug in STOCK_ONLY_SLUGS else [SALES])
+
 
 MODEL_TO_SLUG = {c['model']: slug for slug, c in RESOURCES.items()}
 READONLY_NAMES = {'created_at', 'updated_at'}
@@ -200,7 +213,7 @@ def default_columns(slug, serializer_cls):
 
 
 class CrudViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAdminUser]
+    permission_classes = [staff_role()]  # make_viewset sets the real one per resource
     pagination_class = CrudPagination
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -255,11 +268,12 @@ class CrudViewSet(viewsets.ModelViewSet):
 
 
 def make_viewset(slug):
-    return type(f'{slug.title().replace("-", "")}ViewSet', (CrudViewSet,), {'slug': slug})
+    return type(f'{slug.title().replace("-", "")}ViewSet', (CrudViewSet,), {
+        'slug': slug, 'permission_classes': [permission_for(slug)]})
 
 
 @api_view(['GET'])
-@permission_classes([IsAdminUser])
+@permission_classes([AnyStaffRole])
 def crud_index(request):
     return Response([
         {'slug': slug, 'label': c['label'], 'group': c['group']} for slug, c in RESOURCES.items()

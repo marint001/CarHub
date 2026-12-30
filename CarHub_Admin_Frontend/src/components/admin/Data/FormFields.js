@@ -93,7 +93,7 @@ export const FieldInput = ({ f, value, onChange, options = {}, setOptions, exist
 const errorsFrom = (err) => {
   const d = err.response?.data;
   if (d && typeof d === 'object') return Object.fromEntries(Object.entries(d).map(([k, v]) => [k, [].concat(v).join(' ')]));
-  return { non_field_errors: 'Save failed' };
+  return { non_field_errors: err.response ? `Save failed (server error ${err.response.status})` : 'Save failed: no answer from the server. Try again.' };
 };
 
 // How many pop-ups are open (a pop-up can open another one, e.g. a wheel package needs a

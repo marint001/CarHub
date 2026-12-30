@@ -28,3 +28,6 @@ Thumbs.db
 dist/
 build/
 *.egg-info/
+
+# Thesis and diagrams: only on my computer, not on GitHub or the server
+CarHub_backend/docs/

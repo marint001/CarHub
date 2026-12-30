@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '../../../context/AuthContext';
+import { canOpen, roleLabel } from '../access';
 import Sidebar from './Sidebar';
 import Header from './Header';
 
 const Layout = () => {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [collapsed, setCollapsed] = useState(localStorage.getItem('sidebarCollapsed') === '1');
 
@@ -22,7 +26,12 @@ const Layout = () => {
         
         <main className="flex-1 overflow-y-auto">
           <div className="page-content">
-            <Outlet />
+            {canOpen(user?.role, pathname) ? <Outlet /> : (
+              <div className="empty-state">
+                <div className="empty-title">You cannot open this page</div>
+                <div className="empty-subtitle">Your role is {roleLabel(user?.role)}. Ask an administrator if you need access.</div>
+              </div>
+            )}
           </div>
         </main>
       </div>
