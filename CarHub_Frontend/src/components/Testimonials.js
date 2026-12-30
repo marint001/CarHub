@@ -1,51 +1,18 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useLoad } from '../services/catalog';
+import { getWebsite } from '../services/website';
 
+// Written by staff in the admin dashboard (Website -> Testimonials). Nothing to show = no section.
 const Testimonials = () => {
+  const { data } = useLoad('website', getWebsite);
   const [currentIndex, setCurrentIndex] = useState(0);
-  
-  const testimonials = [
-    {
-      name: "John Anderson",
-      role: "Porsche 911 Owner",
-      content: "Absolutely incredible experience! The team helped me find my dream car and the financing was seamless. Highly recommend!",
-      rating: 5,
-      image: "https://randomuser.me/api/portraits/men/1.jpg",
-      date: "March 2024"
-    },
-    {
-      name: "Sarah Johnson",
-      role: "Tesla Model S Owner",
-      content: "Best car buying experience I've ever had. Professional staff, amazing selection, and great after-sales service.",
-      rating: 5,
-      image: "https://randomuser.me/api/portraits/women/2.jpg",
-      date: "February 2024"
-    },
-    {
-      name: "Michael Chen",
-      role: "Lamborghini Owner",
-      content: "From selection to delivery, everything was perfect. The car exceeded my expectations. Will definitely buy again!",
-      rating: 5,
-      image: "https://randomuser.me/api/portraits/men/3.jpg",
-      date: "January 2024"
-    },
-    {
-      name: "Emily Rodriguez",
-      role: "Mercedes-Benz Owner",
-      content: "Amazing customer service! They made the entire process smooth and enjoyable. Love my new car!",
-      rating: 5,
-      image: "https://randomuser.me/api/portraits/women/4.jpg",
-      date: "December 2023"
-    }
-  ];
+  const testimonials = data?.testimonials || [];
+  if (!testimonials.length) return null;
 
-  const nextTestimonial = () => {
-    setCurrentIndex((prev) => (prev + 1) % testimonials.length);
-  };
-
-  const prevTestimonial = () => {
-    setCurrentIndex((prev) => (prev - 1 + testimonials.length) % testimonials.length);
-  };
+  const t = testimonials[currentIndex];
+  const step = (n) => setCurrentIndex((currentIndex + n + testimonials.length) % testimonials.length);
+  const several = testimonials.length > 1;
 
   return (
     <section className="testimonials-section">
@@ -53,13 +20,13 @@ const Testimonials = () => {
         <h2>What Our <span>Customers Say</span></h2>
         <p>Real experiences from real car enthusiasts</p>
       </div>
-      
+
       <div className="testimonials-container">
-        <button className="testimonial-nav prev" onClick={prevTestimonial}>←</button>
-        
+        {several && <button className="testimonial-nav prev" onClick={() => step(-1)} aria-label="Previous">←</button>}
+
         <AnimatePresence mode="wait">
           <motion.div
-            key={currentIndex}
+            key={t.id}
             className="testimonial-card"
             initial={{ opacity: 0, x: 50 }}
             animate={{ opacity: 1, x: 0 }}
@@ -67,34 +34,32 @@ const Testimonials = () => {
             transition={{ duration: 0.3 }}
           >
             <div className="testimonial-image">
-              <img src={testimonials[currentIndex].image} alt={testimonials[currentIndex].name} />
+              {t.image
+                ? <img src={t.image} alt={t.name} loading="lazy" />
+                : <div className="testimonial-letter" aria-hidden="true">{[...t.name][0].toUpperCase()}</div>}
               <div className="quote-icon">"</div>
             </div>
             <div className="testimonial-content">
-              <div className="rating">
-                {'★'.repeat(testimonials[currentIndex].rating)}
-                {'☆'.repeat(5 - testimonials[currentIndex].rating)}
-              </div>
-              <p className="testimonial-text">"{testimonials[currentIndex].content}"</p>
-              <h4>{testimonials[currentIndex].name}</h4>
-              <p className="testimonial-role">{testimonials[currentIndex].role}</p>
-              <p className="testimonial-date">{testimonials[currentIndex].date}</p>
+              <div className="rating" aria-label={`${t.rating} out of 5 stars`}>{'★'.repeat(t.rating)}{'☆'.repeat(5 - t.rating)}</div>
+              <p className="testimonial-text">"{t.text}"</p>
+              <h4>{t.name}</h4>
+              {t.detail && <p className="testimonial-role">{t.detail}</p>}
+              {t.date && <p className="testimonial-date">{new Date(`${t.date}T00:00`).toLocaleDateString('en', { month: 'long', year: 'numeric' })}</p>}
             </div>
           </motion.div>
         </AnimatePresence>
-        
-        <button className="testimonial-nav next" onClick={nextTestimonial}>→</button>
+
+        {several && <button className="testimonial-nav next" onClick={() => step(1)} aria-label="Next">→</button>}
       </div>
-      
-      <div className="testimonial-dots">
-        {testimonials.map((_, index) => (
-          <button
-            key={index}
-            className={`dot ${currentIndex === index ? 'active' : ''}`}
-            onClick={() => setCurrentIndex(index)}
-          />
-        ))}
-      </div>
+
+      {several && (
+        <div className="testimonial-dots">
+          {testimonials.map((item, index) => (
+            <button key={item.id} className={`dot ${currentIndex === index ? 'active' : ''}`}
+                    aria-label={`Testimonial ${index + 1}`} onClick={() => setCurrentIndex(index)} />
+          ))}
+        </div>
+      )}
     </section>
   );
 };

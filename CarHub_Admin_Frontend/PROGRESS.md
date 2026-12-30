@@ -1,6 +1,6 @@
 # CarHub Admin Frontend Progress Tracker
 
-Last updated: 2026-12-21
+Last updated: 2026-12-30 (what is still open in the whole project: `../CarHub_backend/PROGRESS.md` section 0)
 
 Legend: [x] done · [~] done with known gaps · [ ] not started
 
@@ -15,7 +15,7 @@ Nothing below has been click-tested in a browser by Claude except where stated. 
 - [~] 4. Orders: list, detail, status change. See "Orders" below for payments and units. Gap: status change does not touch units, refunds or payments.
 - [x] 5. Settings: `deposit_percent` card (`/api/cars/staff/settings/`). Profile, password, notifications and theme cards are still local-only.
 - [x] 6. Dashboard: `/api/cars/staff/dashboard/` (used cars, orders by status, revenue, units, 12-month series). Fake visitors/test-drive/response-time widgets removed. `RecentActivity.js` is still mock and unused.
-- [ ] 7. Leads, Notifications, Reports: no backend models. Still mock data. Decision pending: leave and label as sample data.
+- [~] 7. Reports: real since 2026-12-22, PDF and Excel export (2026-12-30). Leads and Notifications: still sample data.
 
 ## Full Django-admin replacement (started 2026-12-21)
 
@@ -25,14 +25,15 @@ Nothing below has been click-tested in a browser by Claude except where stated. 
 - [x] Car Units: custom pages (`Units/UnitList.js`, `Units/UnitForm.js`) and API (`/api/cars/staff/units/`). Keeps the Django-admin rules: options must belong to the car model, one feature per configurable category, standard and only-choice features pre-selected on create, car model locked after creation, delete refused when assigned to an order.
 - [x] Orders: record and delete payments (deposit/final/refund; cash/qr_code/card); assign an in-stock unit to an order item with exact-match suggestions first. Assigning an available unit sets it `reserved`; removing it sets it back to `available` if nothing else holds it. This is new behaviour (Django admin never did it), see "Decisions to confirm".
 - [x] Sidebar: grouped sections, icons for every link, collapse to icons only (header button, remembered in localStorage), footer no longer overlaps the menu.
-- [ ] Customers (`CustomerProfile` + `User`) and staff users/permissions pages. Passwords need special handling.
-- [ ] Order lifecycle logic (backend, not UI): pay deposit (assign or create units, `select_for_update`), unpaid expiry (`expired` status), final payment -> completed and unit sold, cancel + refund. Until then, staff-added deposit payments do NOT assign or create units, and status changes are manual.
-- [ ] Used cars and CarUnit still use their own pages, not the generic ones, by design (rules / images).
+- [x] Users page (2026-12-28) and Roles page (2026-12-30): `Users/`, `Roles/`.
+- [x] Website section (2026-12-30): testimonials (generic Data page) and footer editor (`Website/FooterEditor.js`).
+- [x] Order lifecycle logic in the backend: deposit, expiry, final payment, cancel + refund (2026-12-22).
+- [x] Used cars and CarUnit use their own pages, not the generic ones, by design (rules / images).
 
 ## Decisions to confirm
 - Assign sets unit `reserved` / remove releases it (see above). Say if you want it manual.
 - Cars page = used cars only; new cars live under Catalogue, Car Models and Car Units.
-- Leads/Notifications/Reports stay mock.
+- Leads and Notifications stay sample data for now.
 
 ## Known issues
 - [~] Delete on generic pages cascades to children (Django behaviour); only PROTECT relations are refused. The confirm dialog says so.

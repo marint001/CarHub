@@ -1,9 +1,9 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaChartLine, FaFilePdf, FaSearch } from 'react-icons/fa';
+import { FaChartLine, FaFileExcel, FaFilePdf, FaSearch } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
-import { getReport, getReportOptions } from '../services/reports';
+import { downloadExcel, getReport, getReportOptions } from '../services/reports';
 import { statusLabel } from '../services/orders';
 import './Reports.css';
 
@@ -342,6 +342,7 @@ const Reports = () => {
   // The loaded report remembers which tab it belongs to, so a tab is never drawn with another tab's data.
   const [result, setResult] = useState({ tab: null, data: null });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   const current = TABS.find((t) => t.key === tab);
   const data = result.tab === tab ? result.data : null;
@@ -365,6 +366,18 @@ const Reports = () => {
     return () => { stale = true; };
   }, [tab, applied, current]);
 
+  // same tab and same applied filters as the table on the screen
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      await downloadExcel(tab, Object.fromEntries(current.filters.map((f) => [f, applied[f]])));
+    } catch (e) {
+      toast.error(`Could not make the Excel file (${e.response?.status || e.message})`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const set = (key) => (e) => setDraft({ ...draft, [key]: e.target.value });
   const has = (f) => current.filters.includes(f);
   const View = VIEWS[tab];
@@ -385,7 +398,11 @@ const Reports = () => {
           <p className="page-subtitle">Sales, stock, money and purchases, calculated from your orders and stock</p>
         </div>
         <div className="header-actions">
-          <button className="btn btn-primary" onClick={() => window.print()} disabled={!data}
+          <button className="btn btn-primary" onClick={exportExcel} disabled={!data || exporting}
+                  title="Downloads this report with the filters below">
+            <FaFileExcel /> {exporting ? 'Making file...' : 'Export Excel'}
+          </button>
+          <button className="btn btn-secondary" onClick={() => window.print()} disabled={!data}
                   title="Opens the print dialog: choose 'Save as PDF'">
             <FaFilePdf /> Export PDF
           </button>

@@ -12,7 +12,9 @@ const toUser = (me) => {
     name,
     username: me.username,
     email: me.email,
-    role: me.role, // admin | sales | stock
+    role: me.role, // 'admin' or the slug of a role from the Roles page
+    role_name: me.role_name,
+    access: me.access || {}, // {orders: 'edit', used_cars: 'view'}, see components/admin/access.js
     is_superuser: me.is_superuser,
     avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=FFD700&color=000&size=36`
   };

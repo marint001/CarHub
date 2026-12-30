@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'django_filters',
     'accounts',
     'cars',
+    'website',
     'corsheaders',
 ]
 

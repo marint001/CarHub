@@ -4,7 +4,7 @@ import {
   FaCar, FaTachometerAlt, FaCog, FaSignOutAlt, FaEnvelope, FaChartLine, FaShieldAlt, FaShoppingCart,
   FaTags, FaCogs, FaPalette, FaListUl, FaLayerGroup, FaCircle, FaRuler, FaWrench, FaPlug, FaBolt,
   FaTruck, FaBoxOpen, FaHandshake, FaTools, FaCarSide, FaPlus, FaWarehouse, FaChevronDown, FaChevronRight,
-  FaCashRegister, FaTicketAlt, FaIdBadge, FaClipboardList, FaDotCircle, FaUsers,
+  FaCashRegister, FaTicketAlt, FaIdBadge, FaClipboardList, FaDotCircle, FaUsers, FaUserShield, FaQuoteRight, FaLink,
 } from 'react-icons/fa';
 import { useAuth } from '../../../context/AuthContext';
 import { canOpen } from '../access';
@@ -105,9 +105,17 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Website',
+    items: [
+      { path: '/admin/data/testimonials', icon: <FaQuoteRight />, label: 'Testimonials' },
+      { path: '/admin/website/footer', icon: <FaLink />, label: 'Footer' },
+    ],
+  },
+  {
     title: 'System',
     items: [
       { path: '/admin/users', icon: <FaUsers />, label: 'Users' },
+      { path: '/admin/roles', icon: <FaUserShield />, label: 'Roles' },
       { path: '/admin/settings', icon: <FaCog />, label: 'Settings' },
     ],
   },
@@ -128,7 +136,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, collapsed }) => {
   const [open, setOpen] = useState(loadOpen);
   // only what this role may open (rules in ../access.js)
   const sections = SECTIONS
-    .map((s) => ({ ...s, items: s.items.filter((i) => canOpen(user?.role, i.path)) }))
+    .map((s) => ({ ...s, items: s.items.filter((i) => canOpen(user, i.path)) }))
     .filter((s) => s.items.length);
 
   // Always unfold the section of the page you are on

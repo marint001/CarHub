@@ -7,7 +7,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from accounts.roles import SALES, staff_role
+from accounts.roles import staff_can
 from django.shortcuts import get_object_or_404
 
 from . import service
@@ -168,7 +168,7 @@ class WarrantyClaimSerializer(serializers.ModelSerializer):
 
 class StaffCustomerCarViewSet(viewsets.ModelViewSet):
     """Cars the shop services. Sold cars are added automatically; staff add cars bought elsewhere."""
-    permission_classes = [staff_role(SALES)]
+    permission_classes = [staff_can('service')]
     serializer_class = StaffCustomerCarSerializer
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
     filter_backends = [filters.SearchFilter]
@@ -189,7 +189,7 @@ class StaffCustomerCarViewSet(viewsets.ModelViewSet):
 
 
 class StaffServiceJobViewSet(viewsets.ModelViewSet):
-    permission_classes = [staff_role(SALES)]
+    permission_classes = [staff_can('service')]
     serializer_class = StaffJobSerializer
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
     filter_backends = [filters.SearchFilter]
@@ -251,7 +251,7 @@ class StaffServiceJobViewSet(viewsets.ModelViewSet):
 
 
 @api_view(['DELETE'])
-@permission_classes([staff_role(SALES)])
+@permission_classes([staff_can('service')])
 def service_line_delete(request, pk):
     get_object_or_404(ServiceJobLine, pk=pk)
     try:
@@ -262,7 +262,7 @@ def service_line_delete(request, pk):
 
 
 class StaffWarrantyClaimViewSet(viewsets.ModelViewSet):
-    permission_classes = [staff_role(SALES)]
+    permission_classes = [staff_can('service')]
     serializer_class = WarrantyClaimSerializer
     http_method_names = ['get', 'post', 'head', 'options']
     filter_backends = [filters.SearchFilter]

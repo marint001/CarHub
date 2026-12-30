@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
-import { useAuth } from '../../../context/AuthContext';
 import { getShopSettings, saveShopSettings } from '../services/settings';
 import ChangePassword from './ChangePassword';
 import ProfileCard from './ProfileCard';
+import { useCanEdit } from '../access';
 import { ACCENTS, useTheme } from '../../../theme';
 import { FaSun, FaMoon } from 'react-icons/fa';
 import { 
@@ -18,8 +18,7 @@ import {
 } from 'react-icons/fa';
 
 const AdminSettings = () => {
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'admin'; // Sales and Stock only see their profile, password and the theme
+  const canEditShop = useCanEdit('settings'); // everybody else only sees their profile, password and the theme
   
   const [notifications, setNotifications] = useState({
     email: true,
@@ -63,7 +62,7 @@ const AdminSettings = () => {
   const [savingReferral, setSavingReferral] = useState(false);
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canEditShop) return;
     getShopSettings()
       .then((d) => {
         setDeposit(String(Number(d.deposit_percent)));
@@ -123,7 +122,7 @@ const AdminSettings = () => {
       </div>
 
       <div className="settings-grid">
-        {isAdmin && (<>
+        {canEditShop && (<>
         {/* Shop Settings (live data) */}
         <div className="settings-card">
           <div className="settings-card-header">
@@ -195,7 +194,7 @@ const AdminSettings = () => {
 
         <ChangePassword />
 
-        {isAdmin && (<>
+        {canEditShop && (<>
         {/* Notifications */}
         <div className="settings-card">
           <div className="settings-card-header">

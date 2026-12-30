@@ -20,12 +20,14 @@ export const SINGULAR = {
   'accessories': 'accessory',
   'suppliers': 'supplier',
   'service-types': 'service type',
+  'testimonials': 'testimonial',
 };
 
 export const singular = (slug) => SINGULAR[slug] || 'item';
 
 // Short explanation shown at the top of a Data list / form page.
 export const PAGE_HELP = {
+  'testimonials': 'What real customers said, shown on the home page of the website. If none is ticked "Show on the website", the whole section is hidden there.',
   'brands': 'Car makers, for example Toyota or BMW. Used by new cars, used cars and accessories.',
   'cars': 'A car name under a brand, for example "Camry" under Toyota. A new car model (year, price, options) and a used car both point to a car name.',
   'car-models': 'Cars you sell new. Use "Add a new car" to create one step by step.',
