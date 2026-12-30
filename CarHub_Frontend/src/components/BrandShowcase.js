@@ -1,33 +1,41 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import {
+  SiAcura, SiAudi, SiBmw, SiFerrari, SiHonda, SiHyundai, SiInfiniti, SiJaguar,
+  SiLamborghini, SiMazda, SiMitsubishi, SiNissan, SiPorsche, SiSubaru, SiTesla, SiToyota
+} from 'react-icons/si';
+import { TbBrandMercedes } from 'react-icons/tb';
+
+// The logos come from react-icons, so they are part of the site and cannot become dead links.
+// A brand without an icon (Lexus) shows its name instead.
 
 const BrandShowcase = () => {
   const brands = [
     // European Brands
-    { name: "Porsche", logo: "https://upload.wikimedia.org/wikipedia/de/9/9c/Porsche_logo_2011.png", description: "German luxury sports cars", origin: "Germany" },
-    { name: "Ferrari", logo: "https://upload.wikimedia.org/wikipedia/en/6/6d/Ferrari_Logo.svg", description: "Italian luxury sports cars", origin: "Italy" },
-    { name: "Lamborghini", logo: "https://upload.wikimedia.org/wikipedia/tr/c/c1/Lamborghini_Logo.svg", description: "Italian supercars", origin: "Italy" },
-    { name: "BMW", logo: "https://upload.wikimedia.org/wikipedia/commons/4/44/BMW.svg", description: "German premium vehicles", origin: "Germany" },
-    { name: "Mercedes-Benz", logo: "https://upload.wikimedia.org/wikipedia/commons/9/90/Mercedes-Logo.svg", description: "German luxury automobiles", origin: "Germany" },
-    { name: "Audi", logo: "https://upload.wikimedia.org/wikipedia/commons/9/92/Audi_logo_detail.svg", description: "German luxury cars", origin: "Germany" },
-    { name: "Jaguar", logo: "https://upload.wikimedia.org/wikipedia/commons/e/ec/Jaguar_logo.svg", description: "British luxury vehicles", origin: "UK" },
+    { name: "Porsche", Logo: SiPorsche, color: "#B12B28", description: "German luxury sports cars", origin: "Germany" },
+    { name: "Ferrari", Logo: SiFerrari, color: "#D40000", description: "Italian luxury sports cars", origin: "Italy" },
+    { name: "Lamborghini", Logo: SiLamborghini, color: "#B6A272", description: "Italian supercars", origin: "Italy" },
+    { name: "BMW", Logo: SiBmw, color: "#0066B1", description: "German premium vehicles", origin: "Germany" },
+    { name: "Mercedes-Benz", Logo: TbBrandMercedes, color: "#111111", description: "German luxury automobiles", origin: "Germany" },
+    { name: "Audi", Logo: SiAudi, color: "#BB0A30", description: "German luxury cars", origin: "Germany" },
+    { name: "Jaguar", Logo: SiJaguar, color: "#111111", description: "British luxury vehicles", origin: "UK" },
     
     // American Brands
-    { name: "Tesla", logo: "https://upload.wikimedia.org/wikipedia/commons/b/bd/Tesla_Motors.svg", description: "Electric vehicles pioneer", origin: "USA" },
+    { name: "Tesla", Logo: SiTesla, color: "#CC0000", description: "Electric vehicles pioneer", origin: "USA" },
     
     // Japanese Brands
-    { name: "Toyota", logo: "https://upload.wikimedia.org/wikipedia/commons/9/9d/Toyota_car_logo.svg", description: "Japanese reliability leader", origin: "Japan" },
-    { name: "Honda", logo: "https://upload.wikimedia.org/wikipedia/commons/6/6a/Honda_logo.svg", description: "Innovative Japanese engineering", origin: "Japan" },
-    { name: "Nissan", logo: "https://upload.wikimedia.org/wikipedia/commons/7/7e/Nissan_logo.svg", description: "Japanese performance and innovation", origin: "Japan" },
-    { name: "Mazda", logo: "https://upload.wikimedia.org/wikipedia/commons/9/9e/Mazda_logo.svg", description: "Japanese driving dynamics", origin: "Japan" },
-    { name: "Lexus", logo: "https://upload.wikimedia.org/wikipedia/commons/9/97/Lexus_logo.svg", description: "Japanese luxury vehicles", origin: "Japan" },
-    { name: "Subaru", logo: "https://upload.wikimedia.org/wikipedia/commons/0/0e/Subaru_logo.svg", description: "AWD Japanese performance", origin: "Japan" },
-    { name: "Mitsubishi", logo: "https://upload.wikimedia.org/wikipedia/commons/3/3b/Mitsubishi_logo.svg", description: "Japanese rally heritage", origin: "Japan" },
-    { name: "Acura", logo: "https://upload.wikimedia.org/wikipedia/commons/8/8f/Acura_logo.svg", description: "Japanese luxury performance", origin: "Japan" },
-    { name: "Infiniti", logo: "https://upload.wikimedia.org/wikipedia/commons/5/5d/Infiniti_logo.svg", description: "Japanese luxury cars", origin: "Japan" },
+    { name: "Toyota", Logo: SiToyota, color: "#EB0A1E", description: "Japanese reliability leader", origin: "Japan" },
+    { name: "Honda", Logo: SiHonda, color: "#E40521", description: "Innovative Japanese engineering", origin: "Japan" },
+    { name: "Nissan", Logo: SiNissan, color: "#C3002F", description: "Japanese performance and innovation", origin: "Japan" },
+    { name: "Mazda", Logo: SiMazda, color: "#101010", description: "Japanese driving dynamics", origin: "Japan" },
+    { name: "Lexus", description: "Japanese luxury vehicles", origin: "Japan" },
+    { name: "Subaru", Logo: SiSubaru, color: "#013C74", description: "AWD Japanese performance", origin: "Japan" },
+    { name: "Mitsubishi", Logo: SiMitsubishi, color: "#E60012", description: "Japanese rally heritage", origin: "Japan" },
+    { name: "Acura", Logo: SiAcura, color: "#111111", description: "Japanese luxury performance", origin: "Japan" },
+    { name: "Infiniti", Logo: SiInfiniti, color: "#111111", description: "Japanese luxury cars", origin: "Japan" },
     
     // Korean Brands
-    { name: "Hyundai", logo: "https://upload.wikimedia.org/wikipedia/commons/1/10/Hyundai_Motor_Company_logo.svg", description: "Korean innovation leader", origin: "Korea" }
+    { name: "Hyundai", Logo: SiHyundai, color: "#002C5E", description: "Korean innovation leader", origin: "Korea" }
   ];
 
   return (
@@ -48,15 +56,9 @@ const BrandShowcase = () => {
             whileHover={{ y: -5 }}
           >
             <div className="brand-logo-wrapper">
-              <img 
-                src={brand.logo} 
-                alt={`${brand.name} logo`}
-                className="brand-logo-img"
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.parentElement.innerHTML = `<div class="brand-fallback">${brand.name.charAt(0)}</div>`;
-                }}
-              />
+              {brand.Logo
+                ? <brand.Logo size={48} color={brand.color} role="img" aria-label={`${brand.name} logo`} />
+                : <span style={{ color: '#111', fontSize: 13, fontWeight: 700, letterSpacing: 1 }}>{brand.name.toUpperCase()}</span>}
             </div>
             <h3>{brand.name}</h3>
             <p>{brand.description}</p>
