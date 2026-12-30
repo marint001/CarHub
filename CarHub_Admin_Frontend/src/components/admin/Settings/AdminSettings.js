@@ -2,46 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../../context/AuthContext';
 import { getShopSettings, saveShopSettings } from '../services/settings';
+import ChangePassword from './ChangePassword';
+import ProfileCard from './ProfileCard';
 import { ACCENTS, useTheme } from '../../../theme';
 import { FaSun, FaMoon } from 'react-icons/fa';
 import { 
   FaSave, 
   FaUser, 
-  FaLock, 
   FaBell, 
   FaPalette,
   FaEnvelope,
-  FaPhone,
-  FaEye,
-  FaEyeSlash,
   FaShieldAlt,
   FaCheckCircle,
-  FaTimes,
-  FaUserCircle,
   FaPercent
 } from 'react-icons/fa';
 
 const AdminSettings = () => {
-  const { user, updateUser } = useAuth(); // Add updateUser from context
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin'; // Sales and Stock only see their profile, password and the theme
   
-  const [profile, setProfile] = useState({
-    name: user?.name || 'John Admin',
-    email: user?.email || 'admin@autoshow.com',
-    phone: user?.phone || '+1 (555) 123-4567'
-  });
-
-  const [password, setPassword] = useState({
-    current: '',
-    new: '',
-    confirm: ''
-  });
-
-  const [showPassword, setShowPassword] = useState({
-    current: false,
-    new: false,
-    confirm: false
-  });
-
   const [notifications, setNotifications] = useState({
     email: true,
     leads: true,
@@ -84,6 +63,7 @@ const AdminSettings = () => {
   const [savingReferral, setSavingReferral] = useState(false);
 
   useEffect(() => {
+    if (!isAdmin) return;
     getShopSettings()
       .then((d) => {
         setDeposit(String(Number(d.deposit_percent)));
@@ -122,74 +102,11 @@ const AdminSettings = () => {
   };
 
   const [theme, setTheme] = useTheme();
-  const [loading, setLoading] = useState({
-    profile: false,
-    password: false
-  });
-
-
-  const handleProfileSubmit = (e) => {
-    e.preventDefault();
-    setLoading({ ...loading, profile: true });
-    
-    // Update user in context
-    updateUser({
-      name: profile.name,
-      email: profile.email,
-      phone: profile.phone
-    });
-    
-    // Update localStorage
-    const userData = JSON.parse(localStorage.getItem('adminUser') || '{}');
-    localStorage.setItem('adminUser', JSON.stringify({
-      ...userData,
-      name: profile.name,
-      email: profile.email,
-      phone: profile.phone
-    }));
-    
-    setTimeout(() => {
-      toast.success('Profile updated successfully! ✅');
-      setLoading({ ...loading, profile: false });
-      // Refresh the page to update header
-      setTimeout(() => {
-        window.location.reload();
-      }, 500);
-    }, 1000);
-  };
-
-  const handlePasswordSubmit = (e) => {
-    e.preventDefault();
-    
-    if (password.new !== password.confirm) {
-      toast.error('Passwords do not match ❌');
-      return;
-    }
-    
-    if (password.new.length < 8) {
-      toast.error('Password must be at least 8 characters ❌');
-      return;
-    }
-
-    setLoading({ ...loading, password: true });
-    
-    setTimeout(() => {
-      toast.success('Password changed successfully! 🔒');
-      setPassword({ current: '', new: '', confirm: '' });
-      setLoading({ ...loading, password: false });
-    }, 1500);
-  };
-
   const handleNotificationToggle = (key) => {
     setNotifications({ ...notifications, [key]: !notifications[key] });
     toast.success(`${key.charAt(0).toUpperCase() + key.slice(1)} notifications ${!notifications[key] ? 'enabled' : 'disabled'}`);
   };
 
-
-  // Get user initials for avatar
-  const getInitials = (name) => {
-    return name.split(' ').map(n => n[0]).join('').toUpperCase();
-  };
 
   return (
     <div className="settings-page animate-fade-in">
@@ -206,6 +123,7 @@ const AdminSettings = () => {
       </div>
 
       <div className="settings-grid">
+        {isAdmin && (<>
         {/* Shop Settings (live data) */}
         <div className="settings-card">
           <div className="settings-card-header">
@@ -271,166 +189,13 @@ const AdminSettings = () => {
           </form>
         </div>
 
-        {/* Profile Settings */}
-        <div className="settings-card">
-          <div className="settings-card-header">
-            <FaUser className="settings-icon" />
-            <h3>Profile</h3>
-          </div>
-          <form onSubmit={handleProfileSubmit} className="settings-form">
-            <div className="profile-avatar">
-              <div className="avatar-circle">
-                {getInitials(profile.name)}
-              </div>
-              <div className="avatar-info">
-                <span className="avatar-name">{profile.name}</span>
-                <span className="avatar-role">Administrator</span>
-              </div>
-              <button type="button" className="avatar-upload-btn">
-                <FaUserCircle /> Change Photo
-              </button>
-            </div>
+        </>)}
 
-            <div className="form-group">
-              <label>
-                <FaUser className="label-icon" /> Full Name
-              </label>
-              <input
-                type="text"
-                value={profile.name}
-                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                placeholder="Enter your full name"
-              />
-            </div>
+        <ProfileCard />
 
-            <div className="form-group">
-              <label>
-                <FaEnvelope className="label-icon" /> Email
-              </label>
-              <input
-                type="email"
-                value={profile.email}
-                onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                placeholder="Enter your email"
-              />
-            </div>
+        <ChangePassword />
 
-            <div className="form-group">
-              <label>
-                <FaPhone className="label-icon" /> Phone
-              </label>
-              <input
-                type="tel"
-                value={profile.phone}
-                onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                placeholder="Enter your phone number"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={loading.profile}
-            >
-              <FaSave />
-              {loading.profile ? 'Updating...' : 'Update Profile'}
-            </button>
-          </form>
-        </div>
-
-        {/* Change Password */}
-        <div className="settings-card">
-          <div className="settings-card-header">
-            <FaLock className="settings-icon" />
-            <h3>Change Password</h3>
-          </div>
-          <form onSubmit={handlePasswordSubmit} className="settings-form">
-            <div className="password-strength">
-              <span>Password must be at least 8 characters</span>
-            </div>
-
-            <div className="form-group">
-              <label>Current Password</label>
-              <div className="password-input-wrapper">
-                <input
-                  type={showPassword.current ? 'text' : 'password'}
-                  value={password.current}
-                  onChange={(e) => setPassword({ ...password, current: e.target.value })}
-                  placeholder="Enter current password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="toggle-password-btn"
-                  onClick={() => setShowPassword({ ...showPassword, current: !showPassword.current })}
-                >
-                  {showPassword.current ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>New Password</label>
-              <div className="password-input-wrapper">
-                <input
-                  type={showPassword.new ? 'text' : 'password'}
-                  value={password.new}
-                  onChange={(e) => setPassword({ ...password, new: e.target.value })}
-                  placeholder="Enter new password"
-                  required
-                  minLength="8"
-                />
-                <button
-                  type="button"
-                  className="toggle-password-btn"
-                  onClick={() => setShowPassword({ ...showPassword, new: !showPassword.new })}
-                >
-                  {showPassword.new ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>Confirm New Password</label>
-              <div className="password-input-wrapper">
-                <input
-                  type={showPassword.confirm ? 'text' : 'password'}
-                  value={password.confirm}
-                  onChange={(e) => setPassword({ ...password, confirm: e.target.value })}
-                  placeholder="Confirm new password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="toggle-password-btn"
-                  onClick={() => setShowPassword({ ...showPassword, confirm: !showPassword.confirm })}
-                >
-                  {showPassword.confirm ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-              {password.new && password.confirm && password.new !== password.confirm && (
-                <div className="password-error">
-                  <FaTimes /> Passwords do not match
-                </div>
-              )}
-              {password.new && password.new.length >= 8 && password.confirm && password.new === password.confirm && (
-                <div className="password-success">
-                  <FaCheckCircle /> Passwords match
-                </div>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={loading.password}
-            >
-              <FaLock />
-              {loading.password ? 'Changing...' : 'Change Password'}
-            </button>
-          </form>
-        </div>
-
+        {isAdmin && (<>
         {/* Notifications */}
         <div className="settings-card">
           <div className="settings-card-header">
@@ -539,6 +304,8 @@ const AdminSettings = () => {
             </div>
           </div>
         </div>
+
+        </>)}
 
         {/* Theme Settings */}
         <div className="settings-card">

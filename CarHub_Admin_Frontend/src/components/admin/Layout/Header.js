@@ -2,6 +2,7 @@ import React from 'react';
 import { FaBars, FaSearch, FaShieldAlt, FaSun, FaMoon } from 'react-icons/fa';
 import { useTheme } from '../../../theme';
 import { useAuth } from '../../../context/AuthContext';
+import { roleLabel } from '../access';
 import NotificationDropdown from '../../common/NotificationDropdown';
 
 const Header = ({ sidebarOpen, setSidebarOpen, toggleCollapsed }) => {
@@ -49,7 +50,7 @@ const Header = ({ sidebarOpen, setSidebarOpen, toggleCollapsed }) => {
           </div>
           <div className="user-info">
             <span className="user-name">{user?.name || 'John Admin'}</span>
-            <span className="user-role">{user?.role || 'Super Admin'}</span>
+            <span className="user-role">{roleLabel(user?.role)}</span>
           </div>
           <div className="secure-badge">
             <FaShieldAlt />

@@ -4,6 +4,20 @@ import api from '../components/admin/services/api';
 
 const AuthContext = createContext();
 
+// what the server says about the logged-in person -> what the pages use
+const toUser = (me) => {
+  const name = `${me.first_name} ${me.last_name}`.trim() || me.username;
+  return {
+    id: me.id,
+    name,
+    username: me.username,
+    email: me.email,
+    role: me.role, // admin | sales | stock
+    is_superuser: me.is_superuser,
+    avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=FFD700&color=000&size=36`
+  };
+};
+
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
@@ -15,11 +29,24 @@ export const AuthProvider = ({ children }) => {
     const token = localStorage.getItem('adminToken');
     const userData = localStorage.getItem('adminUser');
     
-    if (token && userData) {
-      setUser(JSON.parse(userData));
+    if (!token || !userData) {
+      setLoading(false);
+      return;
     }
-    setLoading(false);
-  }, []);
+    const stored = JSON.parse(userData);
+    // Ask the server again: an administrator may have changed the role or name since the last visit.
+    api.get('/api/accounts/staff/me/')
+      .then(({ data: me }) => {
+        const fresh = toUser(me);
+        localStorage.setItem('adminUser', JSON.stringify(fresh));
+        setUser(fresh);
+      })
+      .catch((err) => {
+        if (err.response?.status === 403) logout(); // no longer staff, or without a role
+        else setUser(stored);
+      })
+      .finally(() => setLoading(false));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = async (username, password) => {
     const { data } = await api.post('/api/token/', { username, password });
@@ -27,17 +54,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('adminRefresh', data.refresh);
 
     try {
-      // 403 here means the account is not staff.
+      // 403 here means the account is not staff or has no role.
       const { data: me } = await api.get('/api/accounts/staff/me/');
-      const name = `${me.first_name} ${me.last_name}`.trim() || me.username;
-      const userData = {
-        id: me.id,
-        name,
-        username: me.username,
-        email: me.email,
-        role: me.is_superuser ? 'super_admin' : 'staff',
-        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=FFD700&color=000&size=36`
-      };
+      const userData = toUser(me);
       localStorage.setItem('adminUser', JSON.stringify(userData));
       setUser(userData);
       return userData;
@@ -55,19 +74,18 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  // Add updateUser function
-  const updateUser = (updatedData) => {
-    const currentUser = user || JSON.parse(localStorage.getItem('adminUser') || '{}');
-    const newUserData = { ...currentUser, ...updatedData };
-    setUser(newUserData);
-    localStorage.setItem('adminUser', JSON.stringify(newUserData));
+  // after saving your own profile: `me` is the server's answer
+  const updateUser = (me) => {
+    const fresh = toUser(me);
+    localStorage.setItem('adminUser', JSON.stringify(fresh));
+    setUser(fresh);
   };
 
   const value = {
     user,
     login,
     logout,
-    updateUser, // Add this to the context value
+    updateUser,
     loading,
     isAuthenticated: !!user
   };

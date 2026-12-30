@@ -1,16 +1,17 @@
 from django.contrib.auth.models import User
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from .serializers import UserSerializer
-from .serializers import CustomerRegisterSerializer, ProfileUpdateSerializer, ChangePasswordSerializer
+from .serializers import CustomerRegisterSerializer, ProfileUpdateSerializer, ChangePasswordSerializer, StaffProfileSerializer
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from cars.models import ReferralCode
+from .roles import AnyStaffRole, role_of
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AnyStaffRole])
 def user_list(request):
     users = User.objects.all()
     serializer = UserSerializer(users, many=True)
@@ -90,10 +91,18 @@ def change_password(request):
     return Response({"message": "Password changed."})
 
 
-@api_view(['GET'])
-@permission_classes([IsAdminUser])
+@api_view(['GET', 'PATCH'])
+@permission_classes([AnyStaffRole])
 def staff_me(request):
+    """GET: who am I. PATCH {first_name?, last_name?, email?}: change my own profile (only the keys sent)."""
     user = request.user
+    if request.method == 'PATCH':
+        serializer = StaffProfileSerializer(user, data=request.data, partial=True)
+        unknown = set(request.data) - set(serializer.fields)
+        if unknown:
+            return Response({"detail": f"These fields cannot be changed here: {', '.join(sorted(unknown))}."}, status=400)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
     return Response({
         "id": user.id,
         "username": user.username,
@@ -101,6 +110,7 @@ def staff_me(request):
         "first_name": user.first_name,
         "last_name": user.last_name,
         "is_superuser": user.is_superuser,
+        "role": role_of(user),  # admin | sales | stock
         # staff can refer customers too; same code table as customers
         "referral_code": ReferralCode.for_user(user).code,
     })

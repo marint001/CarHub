@@ -4,10 +4,12 @@ import { FaHandshake, FaCheck, FaUndo } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import LoadingSpinner from '../../common/LoadingSpinner';
 import api from '../services/api';
+import { useAuth } from '../../../context/AuthContext';
 import { money } from '../services/orders';
 
 // Commissions are created by the backend when a referred order is fully paid. Staff only mark them paid.
 const CommissionList = () => {
+  const isAdmin = useAuth().user?.role === 'admin'; // only Admin pays out commissions
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState('unpaid');
   const [search, setSearch] = useState('');
@@ -75,7 +77,7 @@ const CommissionList = () => {
             <thead>
               <tr>
                 <th>Order</th><th>Referrer</th><th>Buyer</th><th>Code</th><th>Cars price</th>
-                <th>%</th><th>Commission</th><th>Status</th><th>Earned</th><th>Paid</th><th>Actions</th>
+                <th>%</th><th>Commission</th><th>Status</th><th>Earned</th><th>Paid</th>{isAdmin && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -97,13 +99,13 @@ const CommissionList = () => {
                   </td>
                   <td>{new Date(r.created_at).toLocaleDateString()}</td>
                   <td>{r.paid_at ? new Date(r.paid_at).toLocaleDateString() : '—'}</td>
-                  <td>
+                  {isAdmin && <td>
                     {r.status === 'paid' ? (
                       <button className="btn btn-secondary" onClick={() => setPaid(r, false)} title="Undo"><FaUndo /></button>
                     ) : (
                       <button className="btn btn-primary" onClick={() => setPaid(r, true)}><FaCheck /> Mark paid</button>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               )) : (
                 <tr>

@@ -59,8 +59,8 @@ const InlineTable = forwardRef(({ title, slug, parentField, parentId, single = f
       const d = err.response?.data;
       const label = (k) => meta.fields.find((f) => f.name === k)?.label || k;
       const msg = d && typeof d === 'object'
-        ? Object.entries(d).map(([k, v]) => `${k === 'non_field_errors' ? '' : label(k) + ': '}${[].concat(v).join(' ')}`).join(' | ')
-        : 'Save failed';
+        ? Object.entries(d).map(([k, v]) => `${k === 'non_field_errors' || k === 'detail' ? '' : label(k) + ': '}${[].concat(v).join(' ')}`).join(' | ')
+        : (err.response ? `Save failed (server error ${err.response.status})` : 'Save failed: no answer from the server. Try again.');
       setRows((rs) => rs.map((r) => (r.key === row.key ? { ...r, error: msg } : r)));
       return false;
     }

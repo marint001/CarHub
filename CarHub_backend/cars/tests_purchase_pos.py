@@ -12,7 +12,7 @@ URL = '/api/cars/staff/purchases/'
 
 class PosBase(APITestCase):
     def setUp(self):
-        self.staff = User.objects.create_user('staff', password='x', is_staff=True)
+        self.staff = User.objects.create_user('staff', password='x', is_staff=True, is_superuser=True)
         self.client.force_authenticate(self.staff)
         self.supplier = Supplier.objects.create(name='Factory')
         brand = Brand.objects.create(name='Toyota')
